@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+!.env.example-e2e
+!.env.template
+node_modules/
+dist/
+.DS_Store
+coverage/
+.next/
+*.tsbuildinfo
+reports/
+test-results/
+playwright-report/
+.scratch/*
+!.scratch/domain/
+.harness/reference/

@@ -1,0 +1,21 @@
+title = "secret scan"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "literal-password-in-config"
+description = "Literal password in YAML/properties. Use ${ENV_VAR} and .env.template."
+regex = '''(?i)(password|secret|token)\s*[:=]\s*["']?[^\s"'${][^\s"']{5,}'''
+path = '''\.(ya?ml|properties)$'''
+
+[[rules]]
+id = "aws-account-id"
+description = "Cloud account ids belong in the deployment's config store."
+regex = '''(?:^|[^-\w])(\d{12})(?:[^-\w]|$)'''
+secretGroup = 1
+path = '''\.(ts|kt|ya?ml|json|tf)$'''
+
+[allowlist]
+# The stack pack adds its generated and dependency folders here (harness.manifest.yml → stack → gitleaks_allow).
+paths = ['''\.env\.template$''', '''/dist/''', '''test-results''', '''tools/''', '''/build/''', '''/reports/''', '''specs/[^/]+/\.slice-state\.json$''', '''\.scratch/interview\.md$''', '''\.scratch/[0-9]{3}-[^/]+/''', '''node_modules''', '''\.next/''', '''yarn\.lock$''', '''public/mockServiceWorker\.js$''', '''playwright-report/''']

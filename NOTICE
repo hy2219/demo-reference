@@ -1,0 +1,22 @@
+demo-reference
+
+The application under app/ is bulletproof-react's Next.js App Router example
+(apps/nextjs-app of https://github.com/alan2207/bulletproof-react, commit 9506629),
+Copyright (c) 2024 Alan Alickovic, used under the MIT License in LICENSE.
+
+Changes from upstream, all under app/:
+
+- Comments removed from implementation code, which this repository's code rules
+  (.harness/code-rules.json, no_comments) do not allow. No statement changed.
+    src/app/layout.tsx                                      2 lines above `export const dynamic`
+    src/app/app/_components/dashboard-layout.tsx            1 commented-out element
+    src/app/app/discussions/_components/discussions.tsx     1 line
+    src/features/discussions/components/discussions-list.tsx 1 line
+    src/lib/api-client.ts                                   3 lines
+    src/lib/auth.tsx                                        2 lines and the blank line after them
+    src/lib/react-query.ts                                  1 commented-out option
+    src/types/api.ts                                        3 lines and the blank line after them
+- Added: stryker.config.json (mutation testing configuration; no upstream file changed for it).
+
+Everything else under app/, including package.json and yarn.lock, is as upstream has it.
+The files outside app/ are this repository's own.

@@ -1,0 +1,88 @@
+name: Verify
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: extractions/setup-just@v3
+        with:
+          just-version: '1.58.0'
+      - run: just install
+      - run: just lint
+      - run: python3 -m pip install --quiet "pyyaml==6.0.4"
+      - run: just harness-check
+      - run: just secrets
+
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: extractions/setup-just@v3
+        with:
+          just-version: '1.58.0'
+      - run: just install
+      - run: just test
+
+  e2e:
+    needs: [static, unit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: extractions/setup-just@v3
+        with:
+          just-version: '1.58.0'
+      - run: just install
+      - name: Install the browser and the system libraries it needs
+        working-directory: app
+        run: yarn playwright install --with-deps chromium
+      - run: just accept
+      - if: always()
+        run: just down
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            app/playwright-report/
+            app/mocked-db.json
+          retention-days: 30
+
+  ci:
+    name: ci
+    if: always()
+    needs: [static, unit, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require every verification job to succeed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          node <<'JS'
+          const results = Object.values(JSON.parse(process.env.NEEDS));
+          if (results.length !== 3 || results.some(job => job.result !== 'success')) {
+            throw new Error('Static checks, unit tests and e2e must all succeed before merge.');
+          }
+          JS
