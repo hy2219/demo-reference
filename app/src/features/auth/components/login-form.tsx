@@ -1,10 +1,10 @@
 'use client';
 
+import { Button } from '@repo/ui/button';
+import { Form, InputField } from '@repo/ui/form';
 import NextLink from 'next/link';
 import { useSearchParams } from 'next/navigation';
 
-import { Button } from '@/components/ui/button';
-import { Form, Input } from '@/components/ui/form';
 import { paths } from '@/config/paths';
 import { useLogin, loginInputSchema } from '@/lib/auth';
 
@@ -29,13 +29,13 @@ export const LoginForm = ({ onSuccess }: LoginFormProps) => {
       >
         {({ register, formState }) => (
           <>
-            <Input
+            <InputField
               type="email"
               label="Email Address"
               error={formState.errors['email']}
               registration={register('email')}
             />
-            <Input
+            <InputField
               type="password"
               label="Password"
               error={formState.errors['password']}

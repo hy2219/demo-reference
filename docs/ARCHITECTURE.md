@@ -1,6 +1,6 @@
 # 구성과 실행 흐름
 
-**`app/`은 Next.js App Router 앱 하나이고, 앱이 부르는 API는 흉내 API 서버가 대신합니다.**
+**`app/`은 Next.js App Router 앱 하나이고, 화면 부품은 별도 패키지 `ui/`에서 가져오며, 앱이 부르는 API는 흉내 API 서버가 대신합니다.**
 팀이 토론을 올리고 댓글을 다는 작은 앱으로, 가입과 로그인, 토론, 댓글, 프로필, 사용자 관리를 담고 있습니다.
 
 ```mermaid
@@ -12,6 +12,13 @@ flowchart LR
         ROUTE --> FEATURE --> SHARED
         ROUTE --> SHARED
     end
+    subgraph UI["ui/ (@repo/ui, Storybook 포트 6006)"]
+        TOKENS["tailwind-preset.cjs<br/>디자인 토큰"]
+        COMPONENTS["src/components/&lt;name&gt;<br/>button, input, textarea, form, …"]
+        TOKENS --> COMPONENTS
+    end
+    ROUTE -->|"@repo/ui/&lt;name&gt;"| COMPONENTS
+    FEATURE -->|"@repo/ui/&lt;name&gt;"| COMPONENTS
     CLIENT["src/lib/api-client.ts"]
     SHARED --- CLIENT
     CLIENT -->|"NEXT_PUBLIC_API_URL, 쿠키"| MOCK["흉내 API 서버 (포트 8080)<br/>mock-server.ts"]
@@ -27,7 +34,7 @@ flowchart LR
 |---|---|
 | `app/src/app/` | 라우트. 폴더마다 `page.tsx`(메타데이터와 서버 prefetch), 화면은 `_components/`, 화면 테스트는 `__tests__/` |
 | `app/src/features/<feature>/` | 기능 하나의 `api/`(요청마다 파일 하나)와 `components/` |
-| `app/src/components/ui/` | 기능을 모르는 공용 컴포넌트. 폴더마다 컴포넌트, 스토리, `index.ts`, 필요하면 `__tests__/` |
+| `ui/` (`@repo/ui`) | 기능을 모르는 공용 컴포넌트 라이브러리. 별도 workspace 패키지로, 디자인 토큰(`tailwind-preset.cjs`), `src/components/<이름>/`마다 컴포넌트·스토리·`index.ts`·필요하면 `__tests__/`, Storybook. 앱은 `@repo/ui/<이름>`으로만 가져다 씀 |
 | `app/src/lib/` | API 클라이언트, React Query 설정, 로그인한 사용자, 권한 규칙 |
 | `app/src/config/` | 검증된 환경 변수(`env.ts`), 경로(`paths.ts`) |
 | `app/src/types/api.ts` | API 응답 타입 |
@@ -62,10 +69,10 @@ flowchart LR
 | 끝없이 이어 받는 목록 | `app/src/features/comments/api/get-comments.ts`, `components/comments-list.tsx` |
 | 폼 (서랍, 스키마, 알림) | `app/src/features/discussions/components/create-discussion.tsx` |
 | 확인을 받는 삭제 | `app/src/features/discussions/components/delete-discussion.tsx` |
-| API 클라이언트와 오류 알림 | `app/src/lib/api-client.ts`, `app/src/components/ui/notifications/notifications-store.ts` |
+| API 클라이언트와 오류 알림 | `app/src/lib/api-client.ts`, `ui/src/components/notifications/notifications-store.ts` |
 | 로그인한 사용자와 권한 | `app/src/lib/auth.tsx`, `app/src/lib/authorization.ts`, `app/src/lib/__tests__/authorization.test.tsx` |
 | 환경 변수 | `app/src/config/env.ts`, `app/.env.example` |
-| 공용 컴포넌트 (변형, 스토리, 테스트) | `app/src/components/ui/button/`, `app/src/components/ui/dialog/` |
+| 공용 컴포넌트 (토큰, 변형, 스토리, 테스트) | `ui/tailwind-preset.cjs`, `ui/src/components/button/`, `ui/src/components/input/`, `ui/src/components/form/input.tsx`, `ui/src/components/dialog/` |
 | 화면 테스트 | `app/src/app/app/discussions/[discussionId]/__tests__/discussion.test.tsx` |
 | 폼 컴포넌트 테스트 | `app/src/features/auth/components/__tests__/register-form.test.tsx` |
 | 훅과 순수 규칙의 단위 테스트 | `app/src/hooks/__tests__/use-disclosure.test.ts`, `app/src/lib/__tests__/authorization.test.tsx` |

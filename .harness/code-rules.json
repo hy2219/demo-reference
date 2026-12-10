@@ -1,6 +1,7 @@
 {
   "implementation": [
     "app/src/**/*.{ts,tsx}",
+    "ui/src/**/*.{ts,tsx}",
     "scripts/*.mjs",
     "!**/__tests__/**",
     "!**/*.test.{ts,tsx,mjs}",
@@ -10,9 +11,11 @@
   "no_comments": {
     "paths": [
       "app/src/**/*.{ts,tsx,css}",
+      "ui/src/**/*.{ts,tsx,css}",
       "scripts/**/*.{sh,mjs,py}",
       "!**/__tests__/**",
       "!app/src/testing/**",
+      "!ui/src/testing/**",
       "!**/*.d.ts"
     ],
     "allow": [
@@ -25,12 +28,15 @@
     "app/src/testing/**",
     "app/__mocks__/**",
     "app/mock-server.ts",
+    "ui/src/testing/**",
+    "ui/__mocks__/**",
     "!**/*.d.ts"
   ],
   "legacy": [],
   "pyramid": {
     "tests": [
       "app/src/**/__tests__/**/*.test.{ts,tsx}",
+      "ui/src/**/__tests__/**/*.test.{ts,tsx}",
       "scripts/*.test.mjs",
       "app/e2e/tests/*.spec.ts"
     ],
@@ -170,8 +176,41 @@
     },
     "design-system": {
       "config": {
+        "product": {
+          "roots": {
+            "ui": "ui"
+          }
+        },
+        "commands": {
+          "test_one": {
+            "ui": "just test-one {file}"
+          }
+        },
         "paths": {
-          "ui_catalog": "app/src/components/ui"
+          "ui": [
+            "ui/src"
+          ],
+          "ui_catalog": "ui/src/components"
+        }
+      },
+      "code_rules": {
+        "implementation": [
+          "ui/src/**/*.{ts,tsx}"
+        ],
+        "no_comments": {
+          "paths": [
+            "ui/src/**/*.{ts,tsx,css}",
+            "!ui/src/testing/**"
+          ]
+        },
+        "test_support": [
+          "ui/src/testing/**",
+          "ui/__mocks__/**"
+        ],
+        "pyramid": {
+          "tests": [
+            "ui/src/**/__tests__/**/*.test.{ts,tsx}"
+          ]
         }
       }
     }

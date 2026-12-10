@@ -29,6 +29,6 @@ Practices: `app-build`, `project-structure`, `routing`, `api-layer`, `configurat
 - A permission is a function in `src/lib/authorization.ts` with a unit test (`src/lib/__tests__/authorization.test.tsx`). A component that needs one returns `null` or a guard message when it is false (`.harness/reference/app/src/features/discussions/components/create-discussion.tsx`, `src/app/app/users/_components/admin-guard.tsx`); the API enforces the same rule.
 
 ## Forms and feedback
-- A form is `Form` from `src/components/ui/form` with the schema of its request file; create and update forms open in `FormDrawer` and close on success (`.harness/reference/app/src/features/discussions/components/create-discussion.tsx`).
+- A form is `Form` from `@repo/ui/form` with the schema of its request file; create and update forms open in `FormDrawer` and close on success (`.harness/reference/app/src/features/discussions/components/create-discussion.tsx`).
 - Success is reported with `useNotifications().addNotification`; a failed request is reported by the API client itself, so components add no error toast of their own.
 - A section that loads its own data sits in an `ErrorBoundary` with a fallback (`.harness/reference/app/src/app/app/discussions/[discussionId]/_components/discussion.tsx`).

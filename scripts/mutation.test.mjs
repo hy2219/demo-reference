@@ -96,7 +96,7 @@ describe('selectTargets', () => {
 
   it('skips stories, declarations, files outside src, tests without a source and packages without mutation testing', () => {
     const paths = [
-      'app/src/components/ui/button/button.stories.tsx',
+      'ui/src/components/button/button.stories.tsx',
       'app/next-env.d.ts',
       'app/vitest.config.ts',
       'app/e2e/tests/smoke.spec.ts',
@@ -291,7 +291,7 @@ describe('run', () => {
     const actual = run(['--full'], {}, system)
 
     assert.equal(actual, 0)
-    assert.deepEqual(system.calls, [`${STRYKER} run stryker.config.json @app`])
+    assert.deepEqual(system.calls, [`${STRYKER} run stryker.config.json @app`, `${STRYKER} run stryker.config.json @ui`])
     assert.deepEqual(system.logs, ['✓ full mutation run: every package is at or above its floor'])
   })
 

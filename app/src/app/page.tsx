@@ -1,5 +1,6 @@
-import { Button } from '@/components/ui/button';
-import { Link } from '@/components/ui/link';
+import { Button } from '@repo/ui/button';
+import { Link } from '@repo/ui/link';
+
 import { paths } from '@/config/paths';
 import { checkLoggedIn } from '@/utils/auth';
 

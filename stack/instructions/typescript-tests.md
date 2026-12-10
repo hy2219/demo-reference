@@ -12,9 +12,9 @@ Practice: `app-tests` (skill `reference`).
 | screen under `src/app/**/_components/` | rendered whole in `__tests__/` beside the route, its requests answered by the handlers | `.harness/reference/app/src/app/app/discussions/__tests__/discussions.test.tsx` |
 | form or other feature component with its own flow | rendered with `renderApp`, asserting what its callback receives | `src/features/auth/components/__tests__/login-form.test.tsx` |
 | feature `api/` file, list or dialog component of a feature | through the screen test that uses it; no test of its own | `.harness/reference/app/src/features/discussions/api/create-discussion.ts` |
-| shared UI component with behaviour | small test in its `__tests__/` | `src/components/ui/dialog/__tests__/dialog.test.tsx` |
+| shared UI component with behaviour | small test in its `__tests__/` | `ui/src/components/dialog/__tests__/dialog.test.tsx` |
 | hook | `renderHook` in `src/hooks/__tests__/` | `src/hooks/__tests__/use-disclosure.test.ts` |
-| pure rule or store | plain unit test | `src/lib/__tests__/authorization.test.tsx`, `src/components/ui/notifications/__tests__/notifications.test.ts` |
+| pure rule or store | plain unit test | `src/lib/__tests__/authorization.test.tsx`, `ui/src/components/notifications/__tests__/notifications.test.ts` |
 | `page.tsx`, layouts, `config/`, `types/`, `index.ts` re-exports, stories | none; the e2e journey covers the wiring | `e2e/tests/smoke.spec.ts` |
 
 ## How

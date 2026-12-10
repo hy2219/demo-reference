@@ -1,11 +1,11 @@
 'use client';
 
+import { Link } from '@repo/ui/link';
+import { Spinner } from '@repo/ui/spinner';
+import { Table } from '@repo/ui/table';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 
-import { Link } from '@/components/ui/link';
-import { Spinner } from '@/components/ui/spinner';
-import { Table } from '@/components/ui/table';
 import { paths } from '@/config/paths';
 import { formatDate } from '@/utils/format';
 

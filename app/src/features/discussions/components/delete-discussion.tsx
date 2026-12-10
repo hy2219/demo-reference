@@ -1,10 +1,10 @@
 'use client';
 
+import { Button } from '@repo/ui/button';
+import { ConfirmationDialog } from '@repo/ui/dialog';
+import { useNotifications } from '@repo/ui/notifications';
 import { Trash } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { ConfirmationDialog } from '@/components/ui/dialog';
-import { useNotifications } from '@/components/ui/notifications';
 import { useUser } from '@/lib/auth';
 import { canDeleteDiscussion } from '@/lib/authorization';
 

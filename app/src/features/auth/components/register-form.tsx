@@ -1,11 +1,11 @@
 'use client';
 
+import { Button } from '@repo/ui/button';
+import { Form, InputField, Select, Label, Switch } from '@repo/ui/form';
 import NextLink from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import * as React from 'react';
 
-import { Button } from '@/components/ui/button';
-import { Form, Input, Select, Label, Switch } from '@/components/ui/form';
 import { paths } from '@/config/paths';
 import { useRegister, registerInputSchema } from '@/lib/auth';
 import { Team } from '@/types/api';
@@ -40,25 +40,25 @@ export const RegisterForm = ({
       >
         {({ register, formState }) => (
           <>
-            <Input
+            <InputField
               type="text"
               label="First Name"
               error={formState.errors['firstName']}
               registration={register('firstName')}
             />
-            <Input
+            <InputField
               type="text"
               label="Last Name"
               error={formState.errors['lastName']}
               registration={register('lastName')}
             />
-            <Input
+            <InputField
               type="email"
               label="Email Address"
               error={formState.errors['email']}
               registration={register('email')}
             />
-            <Input
+            <InputField
               type="password"
               label="Password"
               error={formState.errors['password']}
@@ -88,7 +88,7 @@ export const RegisterForm = ({
                 }))}
               />
             ) : (
-              <Input
+              <InputField
                 type="text"
                 label="Team Name"
                 error={formState.errors['teamName']}

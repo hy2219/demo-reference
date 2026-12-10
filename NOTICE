@@ -4,7 +4,7 @@ The application under app/ is bulletproof-react's Next.js App Router example
 (apps/nextjs-app of https://github.com/alan2207/bulletproof-react, commit 9506629),
 Copyright (c) 2024 Alan Alickovic, used under the MIT License in LICENSE.
 
-Changes from upstream, all under app/:
+Changes from upstream:
 
 - Comments removed from implementation code, which this repository's code rules
   (.harness/code-rules.json, no_comments) do not allow. No statement changed.
@@ -17,6 +17,17 @@ Changes from upstream, all under app/:
     src/lib/react-query.ts                                  1 commented-out option
     src/types/api.ts                                        3 lines and the blank line after them
 - Added: stryker.config.json (mutation testing configuration; no upstream file changed for it).
+- Moved to the workspace package ui/ (@repo/ui), with import paths made relative:
+  src/components/ui/** -> ui/src/components/**, src/utils/cn.ts, src/hooks/use-disclosure.ts,
+  .storybook/, plopfile.cjs and generators/ (the generator now writes ui components only).
+  The design tokens of src/styles/globals.css moved into ui/tailwind-preset.cjs and were
+  restyled (neutral palette, focus ring, sizes), and hard-coded colours in the components
+  became token classes. Table no longer imports the app's BaseEntity type.
+  form/input.tsx and form/textarea.tsx became InputField and TextareaField around the new
+  standalone ui/src/components/input and textarea; the app's imports follow these moves.
+- package.json joins the root yarn workspace and its yarn.lock merged into the root one;
+  @playwright/test was raised to 1.65, Storybook, plop and the component-only dependencies
+  moved to ui/package.json, next.config.mjs compiles @repo/ui, tsconfig.json uses
+  bundler module resolution and tailwind.config.cjs uses the ui preset.
 
-Everything else under app/, including package.json and yarn.lock, is as upstream has it.
-The files outside app/ are this repository's own.
+The files outside app/ and ui/, and the new files under ui/, are this repository's own.

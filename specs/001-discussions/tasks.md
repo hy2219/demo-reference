@@ -19,4 +19,4 @@
 - [x] T005 Guard: `should allow admin to delete discussions` in `app/src/lib/__tests__/authorization.test.tsx`
 
 ### AC-5: 빈 칸으로는 만들 수 없음
-- [x] T006 Guard: `should fail submission if validation fails` in `app/src/components/ui/form/__tests__/form.test.tsx`
+- [x] T006 Guard: `should fail submission if validation fails` in `ui/src/components/form/__tests__/form.test.tsx`

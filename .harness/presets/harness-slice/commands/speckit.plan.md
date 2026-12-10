@@ -22,7 +22,7 @@ Use the harness `plan-template`.
   | screen | `app/src/app/<route>/_components/<screen>.tsx` → `app/src/app/<route>/__tests__/<screen>.test.tsx`, rendered with its real hooks and answered by the handlers |
   | feature request file, feature component | `app/src/features/<feature>/{api,components}/` → the screen test that uses it; a form with its own flow gets `components/__tests__/<name>.test.tsx` |
   | permission or other pure rule, hook, store | `app/src/lib/`, `app/src/hooks/` → `__tests__/<name>.test.ts(x)` beside it |
-  | shared component | `app/src/components/ui/<name>/` → its story, and `__tests__/<name>.test.tsx` when it has behaviour |
+  | shared component | `ui/src/components/<name>/` → its story, and `__tests__/<name>.test.tsx` when it has behaviour |
   | mock API handler | `app/src/testing/mocks/handlers/<resource>.ts` → none of its own: the screen tests and journeys run through it |
   | e2e | `app/e2e/tests/<journey>.spec.ts` (Playwright against the dev server and the mock API server) |
 - List statecharts, feature-map rows and formal models (skill `formal-verification`) that this slice adds or changes.

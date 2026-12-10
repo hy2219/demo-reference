@@ -10,4 +10,4 @@
 | Discussion   | 토론. 제목과 본문이 있는 팀의 글. 공개로 두면 로그인 없이 볼 수 있음                    | `Discussion` (`src/types/api.ts`), `src/features/discussions` |
 | Comment      | 댓글. 토론 하나에 달리는 글                                                             | `Comment` (`src/types/api.ts`), `src/features/comments`       |
 | Profile      | 프로필. 사용자가 스스로 고치는 이름, 이메일, 소개(Bio)                                  | `src/features/users/api/update-profile.ts`                    |
-| Notification | 알림. 요청의 성공이나 실패를 화면 구석에 잠깐 알리는 메시지                             | `useNotifications` (`src/components/ui/notifications`)        |
+| Notification | 알림. 요청의 성공이나 실패를 화면 구석에 잠깐 알리는 메시지                             | `useNotifications` (`@repo/ui/notifications`)                 |

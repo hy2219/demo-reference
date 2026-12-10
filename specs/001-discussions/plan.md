@@ -49,7 +49,7 @@
 | -- | ----------- | ----------- | ---- | -------------- | -------- |
 | AC-1, AC-2, AC-3 | `should create, render and delete discussions` | `app/src/app/app/discussions/__tests__/discussions.test.tsx` | integration (화면 + 핸들러) | 관행 `app-tests` | Guard: 처음부터 통과 |
 | AC-4 | `should allow admin to create discussions`, `should allow admin to delete discussions` | `app/src/lib/__tests__/authorization.test.tsx` | unit | 관행 `auth` | Guard |
-| AC-5 | `should fail submission if validation fails` | `app/src/components/ui/form/__tests__/form.test.tsx` | unit | 관행 `forms` | Guard |
+| AC-5 | `should fail submission if validation fails` | `ui/src/components/form/__tests__/form.test.tsx` | unit | 관행 `forms` | Guard |
 | 여정 | DISC-01 (`smoke`) | `app/e2e/tests/smoke.spec.ts` | e2e | 관행 `e2e` | 단계 9에서 가드로 실행 |
 
 요청 파일과 목록, 만들기, 지우기 컴포넌트는 따로 테스트 파일을 두지 않고 화면 테스트가 증명합니다. `page.tsx`는 여정이 증명합니다.
@@ -64,7 +64,7 @@
 
 | 화면 | 컴포넌트 | 카탈로그에 없나? |
 | ---- | -------- | ---------------- |
-| 토론 목록 | `Table`, `Button`, `FormDrawer`, `Form`, `Input`, `Textarea`, `Switch`, `ConfirmationDialog`, `Link`, `Spinner` (`app/src/components/ui`) | 아니오 |
+| 토론 목록 | `Table`, `Button`, `FormDrawer`, `Form`, `InputField`, `TextareaField`, `Switch`, `ConfirmationDialog`, `Link`, `Spinner` (`@repo/ui`, `ui/src/components`) | 아니오 |
 
 ## 문서와 모델
 

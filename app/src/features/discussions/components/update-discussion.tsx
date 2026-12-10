@@ -1,17 +1,17 @@
 'use client';
 
-import { Pen } from 'lucide-react';
-
-import { Button } from '@/components/ui/button';
+import { Button } from '@repo/ui/button';
 import {
   Form,
   FormDrawer,
-  Input,
+  InputField,
   Label,
   Switch,
-  Textarea,
-} from '@/components/ui/form';
-import { useNotifications } from '@/components/ui/notifications';
+  TextareaField,
+} from '@repo/ui/form';
+import { useNotifications } from '@repo/ui/notifications';
+import { Pen } from 'lucide-react';
+
 import { useUser } from '@/lib/auth';
 import { canUpdateDiscussion } from '@/lib/authorization';
 
@@ -86,12 +86,12 @@ export const UpdateDiscussion = ({ discussionId }: UpdateDiscussionProps) => {
       >
         {({ register, formState, setValue, watch }) => (
           <>
-            <Input
+            <InputField
               label="Title"
               error={formState.errors['title']}
               registration={register('title')}
             />
-            <Textarea
+            <TextareaField
               label="Body"
               error={formState.errors['body']}
               registration={register('body')}

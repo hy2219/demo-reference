@@ -5,7 +5,7 @@ import { matcher, RULES_FILE } from '../.harness/bin/code-rules.mjs'
 
 export const DEFAULT_BASE = 'origin/main'
 export const DEFAULT_THRESHOLD = 70
-export const STRYKER_PACKAGES = ['app']
+export const STRYKER_PACKAGES = ['app', 'ui']
 export const STRYKER = resolve('node_modules', '.bin', 'stryker')
 export const PACKAGE_CONFIG = 'stryker.config.json'
 export const CHANGED_CONFIG = join('reports', 'stryker.changed.json')

@@ -12,7 +12,7 @@ has_script() { grep -q "\"$2\":" "$1"; }
 for manifest in $(git ls-files '*package.json' | grep -v '^package.json$'); do
   package="$(dirname "$manifest")"
   touches "^$(pattern_of "$package")/" || continue
-  if [ ! -d "$package/node_modules" ]; then
+  if [ ! -d "$package/node_modules" ] && [ ! -d node_modules ]; then
     echo "quick-check: $package/ changed but its packages are not installed (just install), so it was not checked"
     exit 1
   fi

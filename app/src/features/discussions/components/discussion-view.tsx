@@ -1,11 +1,11 @@
 'use client';
 
+import { Link } from '@repo/ui/link';
+import { MDPreview } from '@repo/ui/md-preview';
+import { Spinner } from '@repo/ui/spinner';
 import { Link as LinkIcon } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 
-import { Link } from '@/components/ui/link';
-import { MDPreview } from '@/components/ui/md-preview';
-import { Spinner } from '@/components/ui/spinner';
 import { paths } from '@/config/paths';
 import { formatDate } from '@/utils/format';
 

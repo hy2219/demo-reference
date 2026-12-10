@@ -1,7 +1,6 @@
+import { Spinner } from '@repo/ui/spinner';
 import { ReactNode, Suspense } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
-
-import { Spinner } from '@/components/ui/spinner';
 
 import { AuthLayout as AuthLayoutComponent } from './_components/auth-layout';
 

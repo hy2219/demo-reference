@@ -1,8 +1,9 @@
 'use client';
 
-import { Button } from '@/components/ui/button';
-import { ConfirmationDialog } from '@/components/ui/dialog';
-import { useNotifications } from '@/components/ui/notifications';
+import { Button } from '@repo/ui/button';
+import { ConfirmationDialog } from '@repo/ui/dialog';
+import { useNotifications } from '@repo/ui/notifications';
+
 import { useUser } from '@/lib/auth';
 
 import { useDeleteUser } from '../api/delete-user';

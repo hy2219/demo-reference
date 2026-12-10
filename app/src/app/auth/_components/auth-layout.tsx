@@ -1,9 +1,9 @@
 'use client';
 
+import { Link } from '@repo/ui/link';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { ReactNode, useEffect } from 'react';
 
-import { Link } from '@/components/ui/link';
 import { paths } from '@/config/paths';
 import { useUser } from '@/lib/auth';
 

@@ -1,10 +1,10 @@
 'use client';
 
+import { Button } from '@repo/ui/button';
+import { Form, FormDrawer, InputField, TextareaField } from '@repo/ui/form';
+import { useNotifications } from '@repo/ui/notifications';
 import { Pen } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { Form, FormDrawer, Input, Textarea } from '@/components/ui/form';
-import { useNotifications } from '@/components/ui/notifications';
 import { useUser } from '@/lib/auth';
 
 import {
@@ -63,24 +63,24 @@ export const UpdateProfile = () => {
       >
         {({ register, formState }) => (
           <>
-            <Input
+            <InputField
               label="First Name"
               error={formState.errors['firstName']}
               registration={register('firstName')}
             />
-            <Input
+            <InputField
               label="Last Name"
               error={formState.errors['lastName']}
               registration={register('lastName')}
             />
-            <Input
+            <InputField
               label="Email Address"
               type="email"
               error={formState.errors['email']}
               registration={register('email')}
             />
 
-            <Textarea
+            <TextareaField
               label="Bio"
               error={formState.errors['bio']}
               registration={register('bio')}

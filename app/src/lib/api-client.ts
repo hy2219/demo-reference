@@ -1,4 +1,5 @@
-import { useNotifications } from '@/components/ui/notifications';
+import { useNotifications } from '@repo/ui/notifications';
+
 import { env } from '@/config/env';
 
 type RequestOptions = {

@@ -1,10 +1,9 @@
 'use client';
 
+import { Button } from '@repo/ui/button';
+import { Form, FormDrawer, TextareaField } from '@repo/ui/form';
+import { useNotifications } from '@repo/ui/notifications';
 import { Plus } from 'lucide-react';
-
-import { Button } from '@/components/ui/button';
-import { Form, FormDrawer, Textarea } from '@/components/ui/form';
-import { useNotifications } from '@/components/ui/notifications';
 
 import {
   useCreateComment,
@@ -66,7 +65,7 @@ export const CreateComment = ({ discussionId }: CreateCommentProps) => {
         }}
       >
         {({ register, formState }) => (
-          <Textarea
+          <TextareaField
             label="Body"
             error={formState.errors['body']}
             registration={register('body')}

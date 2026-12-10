@@ -1,6 +1,7 @@
 'use client';
 
-import { Spinner } from '@/components/ui/spinner';
+import { Spinner } from '@repo/ui/spinner';
+
 import { useUser } from '@/lib/auth';
 import { canViewUsers } from '@/lib/authorization';
 

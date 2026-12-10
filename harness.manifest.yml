@@ -9,11 +9,11 @@
 stack: stack
 
 # Release tag v<version> = .harness/config.yml → reference.ref.
-version: 0.0.1
+version: 0.0.2
 
 practices:
   task-runner:
-    what: one justfile for every intent that CI, agents and config commands call; `install` installs each yarn.lock as it is and prepares `.env`; `test` runs Vitest once and never e2e; `accept` runs Playwright against the app and the mock API server
+    what: one justfile for every intent that CI, agents and config commands call; `install` installs the root yarn workspace (tools, `app`, `ui`) from its one yarn.lock as it is and prepares `.env`; `test` runs each package's Vitest once and never e2e; `accept` runs Playwright against the app and the mock API server
     files: [justfile, package.json, yarn.lock, .gitignore, .gitleaks.toml, stack/agent-hooks/quick-check.sh]
   ci:
     what: a static job (ESLint, types, code rules, harness checks, secrets), a unit job (Vitest, the script tests), an e2e job (mock API server, Playwright, report upload) and one required `ci` gate; copilot-setup-steps.yml runs bootstrap-tools.sh; the Codespace (.devcontainer/) has the toolchain and the browser libraries
@@ -25,15 +25,15 @@ practices:
     what: a spec-kit feature folder with an INVEST spec, a plan, guard and e2e test tasks and a consented brief with its choices
     files: [specs/001-discussions/]
   mutation:
-    what: Stryker with the Vitest runner on the app package behind one switch; the files changed since the base once a slice, the whole package against its floor on demand; the tools live in the root package so the app's lockfile stays its own
-    files: [scripts/mutation.mjs, scripts/mutation.test.mjs, app/stryker.config.json, package.json]
+    what: Stryker with the Vitest runner on the app and ui packages behind one switch; the files changed since the base once a slice, each whole package against its floor on demand; the tools live in the root workspace package
+    files: [scripts/mutation.mjs, scripts/mutation.test.mjs, app/stryker.config.json, ui/stryker.config.json, package.json]
 
   app-build:
-    what: one Next.js App Router package on yarn with its own lockfile, strict TypeScript with the `@/*` alias to `src/`, ESLint with Prettier as a rule, Tailwind, Vitest on jsdom
-    files: [app/package.json, app/yarn.lock, app/tsconfig.json, app/next.config.mjs, app/.eslintrc.cjs, app/.prettierrc, app/vitest.config.ts, app/tailwind.config.cjs, app/postcss.config.cjs]
+    what: one Next.js App Router package in a yarn workspace with one root lockfile, strict TypeScript with the `@/*` alias to `src/` and bundler module resolution, the `@repo/ui` package compiled from source (`transpilePackages`), ESLint with Prettier as a rule, Tailwind on the ui preset, Vitest on jsdom
+    files: [package.json, yarn.lock, app/package.json, app/tsconfig.json, app/next.config.mjs, app/.eslintrc.cjs, app/.prettierrc, app/vitest.config.ts, app/tailwind.config.cjs, app/postcss.config.cjs]
   project-structure:
-    what: "`src/app` (routes) → `src/features/<feature>` (api, components) → shared `components`, `hooks`, `lib`, `types`, `utils`, `config`; imports go one way and never across features, kebab-case file and folder names: all enforced by ESLint zones"
-    files: [app/.eslintrc.cjs, app/src/app/, app/src/features/discussions/, app/src/features/comments/, app/src/components/, app/src/hooks/, app/src/lib/, app/src/types/api.ts, app/src/utils/, app/src/config/]
+    what: "`src/app` (routes) → `src/features/<feature>` (api, components) → shared `components`, `hooks`, `lib`, `types`, `utils`, `config`; every visual building block comes from `@repo/ui`; imports go one way and never across features, kebab-case file and folder names: all enforced by ESLint zones"
+    files: [app/.eslintrc.cjs, app/src/app/, app/src/features/discussions/, app/src/features/comments/, app/src/components/, app/src/lib/, app/src/types/api.ts, app/src/utils/, app/src/config/]
   routing:
     what: a route folder holds a thin `page.tsx` (metadata, server prefetch into a dehydrated query cache), its screen in `_components/` and the screen's test in `__tests__/`; layouts wrap sections; every link is built from `config/paths.ts`
     files:
@@ -75,13 +75,13 @@ practices:
       - app/src/app/auth/login/page.tsx
       - app/src/app/app/users/_components/admin-guard.tsx
   forms:
-    what: a form is the shared `Form` with a zod schema from the request's api file and typed field components; create and update forms open in a `FormDrawer` that closes on success and reports through a notification
+    what: a form is the shared `Form` from `@repo/ui/form` with a zod schema from the request's api file and its field components (`InputField`, `TextareaField`, `Select`, `Switch`); create and update forms open in a `FormDrawer` that closes on success and reports through a notification
     files:
-      - app/src/components/ui/form/form.tsx
-      - app/src/components/ui/form/form-drawer.tsx
-      - app/src/components/ui/form/field-wrapper.tsx
-      - app/src/components/ui/form/input.tsx
-      - app/src/components/ui/form/__tests__/form.test.tsx
+      - ui/src/components/form/form.tsx
+      - ui/src/components/form/form-drawer.tsx
+      - ui/src/components/form/field-wrapper.tsx
+      - ui/src/components/form/input.tsx
+      - ui/src/components/form/__tests__/form.test.tsx
       - app/src/features/discussions/components/create-discussion.tsx
       - app/src/features/discussions/components/update-discussion.tsx
   error-handling:
@@ -90,9 +90,9 @@ practices:
       - app/src/lib/api-client.ts
       - app/src/components/errors/main.tsx
       - app/src/app/provider.tsx
-      - app/src/components/ui/notifications/notifications-store.ts
-      - app/src/components/ui/notifications/notifications.tsx
-      - app/src/components/ui/notifications/__tests__/notifications.test.ts
+      - ui/src/components/notifications/notifications-store.ts
+      - ui/src/components/notifications/notifications.tsx
+      - ui/src/components/notifications/__tests__/notifications.test.ts
   app-tests:
     what: "tests live in `__tests__/` beside what they test; a screen or form is rendered whole with `renderApp` (real providers, real hooks) and its requests are answered by the MSW handlers over the in-memory database, seeded with generated data; shared components, hooks and pure rules get small unit tests; the app's own modules are never replaced"
     files:
@@ -104,8 +104,8 @@ practices:
       - app/src/app/app/discussions/__tests__/discussions.test.tsx
       - app/src/app/app/discussions/[discussionId]/__tests__/discussion.test.tsx
       - app/src/features/auth/components/__tests__/register-form.test.tsx
-      - app/src/components/ui/dialog/__tests__/dialog.test.tsx
-      - app/src/hooks/__tests__/use-disclosure.test.ts
+      - ui/src/components/dialog/__tests__/dialog.test.tsx
+      - ui/src/hooks/__tests__/use-disclosure.test.ts
       - app/src/lib/__tests__/authorization.test.tsx
   local-standins:
     what: the API is stood in by MSW handlers over an in-memory `@mswjs/data` database; the same handlers answer Vitest in-process (`server.ts`) and a real HTTP mock server on its own port (`mock-server.ts`) for local runs and e2e, with authentication, roles and errors like a real API
@@ -125,17 +125,24 @@ practices:
     what: Playwright journeys in `e2e/tests/` against the dev server and the mock API server; a setup project registers and signs in once and saves the session for the other projects; data comes from the same generators the unit tests use
     files: [app/playwright.config.ts, app/e2e/tests/auth.setup.ts, app/e2e/tests/smoke.spec.ts, app/e2e/tests/profile.spec.ts, app/.env.example-e2e]
   ui-components:
-    what: "shared, domain-free components in `components/ui/<name>/` (Radix primitives, Tailwind, `cva` variants, `cn`), each exported through its `index.ts` with a Storybook story and, where it has behaviour, a test; `yarn generate` scaffolds a new one"
+    what: "one domain-free component library in its own workspace package `ui/` (`@repo/ui`): design tokens in its Tailwind preset, primitives (`button`, `input`, `textarea`, …) and composites (`form`, `dialog`, `table`, …) in `src/components/<name>/` with a Storybook story and, where they have behaviour, a test; the app never styles its own controls and imports every one from `@repo/ui/<name>`; `yarn generate` in `ui/` scaffolds a new one"
     files:
-      - app/src/components/ui/button/
-      - app/src/components/ui/dialog/
-      - app/src/components/ui/drawer/
-      - app/src/components/ui/table/
-      - app/src/utils/cn.ts
-      - app/.storybook/main.ts
-      - app/.storybook/preview.tsx
-      - app/plopfile.cjs
-      - app/generators/component/
+      - ui/package.json
+      - ui/tailwind-preset.cjs
+      - ui/src/components/button/
+      - ui/src/components/input/
+      - ui/src/components/textarea/
+      - ui/src/components/form/
+      - ui/src/components/dialog/
+      - ui/src/components/table/
+      - ui/src/foundations/tokens.stories.tsx
+      - ui/src/utils/cn.ts
+      - ui/.storybook/main.ts
+      - ui/.storybook/preview.tsx
+      - ui/plopfile.cjs
+      - ui/generators/component/
+      - app/tailwind.config.cjs
+      - app/next.config.mjs
 
 capabilities: # harness-start interview choices
   # keys: practices, instructions, env ("*" = each named system), setup_steps (each with if: hashFiles(...)), config, code_rules, ask, default, skeleton
@@ -170,8 +177,28 @@ capabilities: # harness-start interview choices
     practices: [ui-components]
     instructions: [ui-components]
     config:
+      product:
+        roots:
+          ui: ui
+      commands:
+        test_one:
+          ui: just test-one {file}
       paths:
-        ui_catalog: app/src/components/ui
-    ask: "Should the screens be built from a shared set of UI components, each with a Storybook story?"
+        ui: [ui/src]
+        ui_catalog: ui/src/components
+    code_rules:
+      implementation:
+        - ui/src/**/*.{ts,tsx}
+      no_comments:
+        paths:
+          - ui/src/**/*.{ts,tsx,css}
+          - '!ui/src/testing/**'
+      test_support:
+        - ui/src/testing/**
+        - ui/__mocks__/**
+      pyramid:
+        tests:
+          - ui/src/**/__tests__/**/*.test.{ts,tsx}
+    ask: "Should the screens be built from a shared UI component library in its own package (ui/), each component with a Storybook story?"
     default: "yes"
-    skeleton: "the first screen is built from one shared component that has its story"
+    skeleton: "the `ui/` workspace package exists with its tokens, Storybook and one primitive that has its story, and the first screen imports that primitive from it"

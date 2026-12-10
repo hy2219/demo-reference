@@ -1,4 +1,5 @@
-import { Link } from '@/components/ui/link';
+import { Link } from '@repo/ui/link';
+
 import { paths } from '@/config/paths';
 
 const NotFoundPage = () => {

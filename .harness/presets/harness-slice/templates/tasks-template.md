@@ -13,7 +13,7 @@
 - [ ] T002 Red: `should [outcome] when [condition]` in `app/src/lib/__tests__/[rule].test.ts`
 
 ### AC-3: [summary]
-- [ ] T003 Guard: `should [outcome] when [condition]` in `app/src/components/ui/[name]/__tests__/[name].test.tsx`
+- [ ] T003 Guard: `should [outcome] when [condition]` in `ui/src/components/[name]/__tests__/[name].test.tsx`
 - [ ] T004 E2E: `[FEATURE-ID]: [journey]` in `app/e2e/tests/[journey].spec.ts`
 
 ## Acceptance and drift: pipeline stages 9 and 10, not tasks

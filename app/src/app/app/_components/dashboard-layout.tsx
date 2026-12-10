@@ -1,23 +1,23 @@
 'use client';
 
-import { Home, PanelLeft, Folder, Users, User2 } from 'lucide-react';
-import NextLink from 'next/link';
-import { useRouter, usePathname } from 'next/navigation';
-import { ErrorBoundary } from 'react-error-boundary';
-
-import { Button } from '@/components/ui/button';
-import { Drawer, DrawerContent, DrawerTrigger } from '@/components/ui/drawer';
+import { Button } from '@repo/ui/button';
+import { cn } from '@repo/ui/cn';
+import { Drawer, DrawerContent, DrawerTrigger } from '@repo/ui/drawer';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown';
-import { Link } from '@/components/ui/link';
+} from '@repo/ui/dropdown';
+import { Link } from '@repo/ui/link';
+import { Home, PanelLeft, Folder, Users, User2 } from 'lucide-react';
+import NextLink from 'next/link';
+import { useRouter, usePathname } from 'next/navigation';
+import { ErrorBoundary } from 'react-error-boundary';
+
 import { paths } from '@/config/paths';
 import { useLogout, useUser } from '@/lib/auth';
-import { cn } from '@/utils/cn';
 
 type SideNavigationItem = {
   name: string;

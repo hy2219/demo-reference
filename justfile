@@ -5,10 +5,9 @@ dev_app := "app-dev"
 default:
     @just --list
 
-# 루트의 도구 패키지와 앱 패키지를 각자의 yarn.lock 그대로 설치하고, 앱의 .env가 없으면 예시에서 만듦
+# 루트 yarn workspace(도구, app, ui)를 yarn.lock 그대로 설치하고, 앱의 .env가 없으면 예시에서 만듦
 install:
     yarn install --frozen-lockfile --ignore-scripts
-    yarn --cwd app install --frozen-lockfile --ignore-scripts
     [ -f app/.env ] || cp app/.env.example app/.env
 
 # e2e가 쓰는 브라우저 설치 (Chromium, 한 번만)
@@ -35,11 +34,14 @@ down:
 
 # 전체 정적 검사: ESLint(Prettier 포함), 타입, 코드 규칙 (파일 수정 없음, commands.check)
 lint: && code-rules
+    cd ui && yarn -s lint
+    cd ui && yarn -s check-types
     cd app && yarn -s lint
     cd app && yarn -s check-types
 
 # ESLint가 고칠 수 있는 문제와 Prettier 서식을 적용 (commands.format)
 format:
+    cd ui && yarn -s lint --fix
     cd app && yarn -s lint --fix
 
 # 바뀐 패키지만 빠르게: ESLint, 타입, 코드 규칙 (agentStop hook, slice 2/4/6/7단계, commands.fast_check)
@@ -54,12 +56,16 @@ code-rules:
 test-app:
     cd app && yarn -s vitest run
 
+# UI 컴포넌트 패키지의 Vitest 테스트를 한 번 실행
+test-ui:
+    cd ui && yarn -s vitest run
+
 # 하네스 스크립트의 테스트
 test-scripts:
     node --test 'scripts/*.test.mjs'
 
 # 모든 패키지의 단위·통합 테스트, e2e 제외 (commands.test)
-test: test-app test-scripts
+test: test-ui test-app test-scripts
 
 # 테스트 파일 하나만 실행: 경로로 Vitest, Playwright, node:test를 고름 (commands.test_one)
 test-one file:
@@ -68,6 +74,7 @@ test-one file:
     case {{ quote(file) }} in
       app/e2e/*) just up && cd app && PW_TEST_HTML_REPORT_OPEN=never yarn -s playwright test --reporter=list,html {{ quote(trim_start_match(file, "app/")) }} ;;
       app/*) cd app && yarn -s vitest run {{ quote(trim_start_match(file, "app/")) }} ;;
+      ui/*) cd ui && yarn -s vitest run {{ quote(trim_start_match(file, "ui/")) }} ;;
       *) node --test {{ quote(file) }} ;;
     esac
 
@@ -88,6 +95,14 @@ demo: up
       echo "Open http://localhost:3000 and register a user (the first user of a team is its admin)"
     fi
 
+# UI 컴포넌트 카탈로그를 Storybook으로 띄움 (포트 6006)
+storybook:
+    cd ui && yarn -s storybook
+
+# Storybook을 정적 사이트로 빌드 (ui/storybook-static, 모든 스토리가 렌더되는지 확인)
+build-storybook:
+    cd ui && yarn -s build-storybook --quiet
+
 # 작업 트리의 비밀값 검사 (gitleaks, commands.secrets)
 secrets:
     docker run --rm -v "{{justfile_directory()}}:/repo" {{gitleaks_image}} dir /repo --config /repo/.gitleaks.toml --redact
@@ -96,7 +111,7 @@ secrets:
 mutation-changed base="origin/main":
     node scripts/mutation.mjs --base {{base}}
 
-# 앱 패키지 전체를 floor 기준으로 mutation 테스트 (야간 또는 필요할 때)
+# app과 ui 패키지 전체를 floor 기준으로 mutation 테스트 (야간 또는 필요할 때)
 mutation:
     node scripts/mutation.mjs --full
 

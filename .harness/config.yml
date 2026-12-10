@@ -6,7 +6,7 @@ plugin: harness-kit@0.0.1
 # Where agents look for few-shot examples. Always this reference codebase, never invented code.
 reference:
   repo: hy2219/demo-reference # the reference codebase (few-shot source)
-  ref: v0.0.1 # this reference's release tag (harness.manifest.yml → version)
+  ref: v0.0.2 # this reference's release tag (harness.manifest.yml → version)
   local: . # in the reference itself the reference is the working tree
 
 # The optional capabilities this repository uses (harness.manifest.yml → capabilities). `capabilities.mjs apply` writes the chosen ids
@@ -22,6 +22,7 @@ product:
   roots: # package root directories
     app: app
     scripts: scripts
+    ui: ui
 
 language:
   code: en # identifiers, code, and the agent, skill and instruction files (agents read them)
@@ -43,6 +44,7 @@ commands:
   test_one: # one test per package: <package>: <command with {test}, or {file}: the path inside the package>, from the stack pack and the capabilities
     app: just test-one {file}
     scripts: just test-one {file}
+    ui: just test-one {file}
 
 paths:
   harness_source: [stack, .harness/presets, scripts/check-reference.py, scripts/check-manifest.mjs, harness.manifest.yml, justfile] # the harness this repository hosts; slice guard lets [no-story] harness changes through (skill harness-evolve)
@@ -56,8 +58,8 @@ paths:
   versions: docs/VERSIONS.md
   contracts: app/src/types/api.ts # the response types every request file, handler and screen shares
   presets: .harness/presets # the spec-kit preset, copied from the reference at install and update
-  ui: [app/src] # UI source roots: a slice whose Touches fall under them records commands.web_scan at stage 10
-  ui_catalog: app/src/components/ui
+  ui: [app/src, ui/src] # UI source roots: a slice whose Touches fall under them records commands.web_scan at stage 10
+  ui_catalog: ui/src/components
 
 # Which files each pipeline role may edit. Reviewers never edit.
 roles: # what each pipeline role changes. Files are never assigned by folder; a test file is whatever .harness/code-rules.json calls a test.
