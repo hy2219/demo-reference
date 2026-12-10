@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { adaptFile, adaptNode, adaptRoots, readCapabilities, readRoots } from './adapt-roots.mjs'
 import { capabilityMarkers, parseManifestCapabilities } from './code-rules.mjs'
 import { CONFIG_FILE, parseYaml, yamlAppend, yamlBlock, yamlSet, runsAsCli } from './config.mjs'
-import { loadReference, REFERENCE } from './reference-contract.mjs'
+import { referenceOf } from './reference-contract.mjs'
 
 const RULES_FILE = join('.harness', 'code-rules.json')
 const ENV_FILE = '.env.template'
@@ -84,7 +84,7 @@ const withEnv = (envText, keys) => {
 const read = (root, file) => (existsSync(join(root, file)) ? readFileSync(join(root, file), 'utf8') : null)
 
 export const applyCapabilities = (root, ids) => {
-  const reference = loadReference(join(root, REFERENCE), REFERENCE)
+  const reference = referenceOf(root)
   if (reference.problems.length) return reference
   const { manifestText, pack } = reference
   const capabilities = parseManifestCapabilities(manifestText)
@@ -93,7 +93,7 @@ export const applyCapabilities = (root, ids) => {
   if (unknown.length) return { problems: [`unknown capability ${unknown.join(', ')} (the manifest has: ${known.join(', ')})`] }
   const sources = { config: read(root, CONFIG_FILE), rules: read(root, RULES_FILE), setup: read(root, SETUP_FILE) }
   const absent = Object.entries({ [CONFIG_FILE]: sources.config, [RULES_FILE]: sources.rules, [SETUP_FILE]: sources.setup }).filter(([, text]) => text === null)
-  if (absent.length) return { problems: absent.map(([file]) => `${file} is missing; copy it from the plugin's templates first (skill harness-setup)`) }
+  if (absent.length) return { problems: absent.map(([file]) => `${file} is missing; copy it from the plugin's templates first (skill harness-start)`) }
 
   const config = parseYaml(sources.config)
   const listed = Array.isArray(config.capabilities) ? config.capabilities : []

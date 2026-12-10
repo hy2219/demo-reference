@@ -1,6 +1,6 @@
 # Tells the requester that a Codespace run stopped for their answer: the run posts its question on the pull request
 # and adds the harness:question label; this bot comment mentions them, so GitHub notifies them on the web and on mobile.
-# Written by harness-setup on every install and update.
+# Written by harness-start on every install and update.
 name: Harness Question
 
 on:

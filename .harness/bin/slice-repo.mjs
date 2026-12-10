@@ -21,7 +21,7 @@ export const readConfigValue = (root, key, section = 'commands') => {
 
 export const readFastCheck = (root = '.') => readConfigValue(root, 'fast_check')
 
-const DEFAULT_UI_PATHS = ['frontend', 'ui']
+const DEFAULT_UI_PATHS = []
 
 const readConfigList = (root, key, section) => {
   const value = configValue(root, `${section}.${key}`)

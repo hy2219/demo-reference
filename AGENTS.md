@@ -11,12 +11,12 @@ Read this file, then `.harness/config.yml`, then the docs it points to.
 
   | From the reference | From this repository |
   |---|---|
-  | module structure, layers, ports and adapters | the domain: glossary words, business rules, data, states |
+  | module structure, layers | the domain: glossary words, business rules, data, states |
   | error handling, security, contracts, mocks, config style | existing models, APIs, tables and integrations |
   | test layout, fixtures, doubles, naming; checks and the loop | specs, open-question answers, the requester's words |
 
   Never copy the reference's domain. A business rule neither the spec nor this repository answers is a question for the requester.
-- **Structure comes from the reference as it is**: everything in the left column, plus file and directory layout and where unit, integration and e2e tests live, follows the practice's files; only names and domain are this repository's. An adopted repository keeps its approved Exemplars' layout until a refactor slice moves it.
+- **Structure comes from the reference as it is**: everything in the left column, plus file and directory layout and where unit, integration and e2e tests live, follows the practice's files; only names, domain and dependency versions are this repository's (current stable ones, skill `upgrade-dependencies`, with their config written for them). An adopted repository keeps its approved Exemplars' layout until a refactor slice moves it.
 - **Inside that structure, the practice's implementation is the best practice**: write the same idioms (framework use included) in this repository's names; when the implementation differs, say why in the PR under "Decisions the agent made".
   An area no practice covers (a message queue, file upload, …) stops for a human; a new practice starts in the reference, with tests.
 - **The methods, by the book:**
@@ -24,15 +24,13 @@ Read this file, then `.harness/config.yml`, then the docs it points to.
   - **TDD:** Red → Green → Refactor. No production code without a test that fails for the missing behaviour; the smallest change that turns it green; refactor only on green, never changing behaviour.
   - **BDD:** every acceptance criterion is Given / When / Then, and its test has the same three blocks, separated by blank lines, never by comments.
   - **INVEST:** every slice is Independent, Negotiable, Valuable, Estimable, Small and Testable: one vertical slice a person can use through every layer it needs.
-  - **Test pyramid:** unit tests most, integration fewer, e2e fewest (`code-rules.mjs` checks it). Unit tests give collaborators stubs; integration tests run a test container only for stateful infrastructure (database, cache, broker) and a mock server for every other external system; e2e runs the app on containers where one exists and mock servers elsewhere. Each external dependency is a port injected at startup, its implementation and address chosen by the run environment's configuration, so no layer changes code to swap it.
-- **UI:** use a platform feature inside `product.baseline` before a library or a workaround, and run `commands.web_scan`.
+  - **Test pyramid:** unit tests most, integration fewer, e2e fewest. Unit tests give collaborators stubs; the doubles each level uses follow the reference. Each external dependency is chosen by the run environment's configuration, so no layer changes code to swap it.
 
 ## 2. Trust pyramid (most trusted first)
 
 1. **Deterministic checks** (compiler, types, formatters, architecture tests, tests, secret scan). A failing check means fixing the code, never weakening, skipping or deleting the check.
-2. **Runtime evidence**: run the stack (`commands.up` + app), follow `docs/FEATURE_MAP.md`, attach screenshots, traces or thread dumps.
-3. **Formal models** (`paths.formal_*`), kept in step with the code they mirror.
-4. **Prose**: this file and `.github/instructions`, only for what tools cannot check. A reviewer correcting the same mistake twice makes it a check (skill `improve`), not a sentence here.
+2. **Runtime evidence**: run the stack (`commands.up` + app), follow `docs/FEATURE_MAP.md`, attach screenshots or traces.
+3. **Prose**: this file and `.github/instructions`, only for what tools cannot check. A reviewer correcting the same mistake twice makes it a check (skill `improve`), not a sentence here.
 
 ## 3. How work flows
 
@@ -52,10 +50,9 @@ Never assume `copilot-setup-steps.yml` ran. Before the first check of a session,
 
 - Commit with `--no-verify` or change `core.hooksPath`. A refused commit names the next slice step; take it.
 - Write secrets, tokens, passwords, account IDs, internal hostnames or real people's data, even as local defaults: use `${ENV_VAR}` and `.env.template` (keys only). Local stand-ins need none: local defaults point at stand-in services that run without a password.
-- Build UI from raw controls or ad-hoc styles: use the design-system package and its catalog (`paths.ui_catalog`); a missing component gets its story first.
-- Call a real external system from local runs or tests: add a mock (the reference's stand-in or mock practice) and its contract first.
-- Hand-write a type, mock or client the API contract (`paths.contracts`) defines.
-- Edit `.github/instructions`, this file, hooks, `.harness/bin` or `.harness/presets`: they come from the plugin and the reference (skill `harness-setup`).
+- Build UI from raw controls or ad-hoc styles: use the catalog (`paths.ui_catalog`); a missing component gets its story first.
+- Call a real external system from local runs or tests: add a mock (the reference's stand-in or mock practice) first.
+- Edit the files `roles.nobody` names: they come from the plugin and the reference (skill `harness-start`).
 - Mix a refactor with a behaviour change in one commit.
 - Keep a test or code nothing uses: a switched-off test, a helper no file names, a name kept behind an "unused" suppression, the leftovers of a changed approach. Delete it in the change that orphans it (`code-rules.mjs` refuses what it can see; the reviewer blocks the rest).
 - Comment code. A name says what and a test name says why; comments go stale as the code changes and mislead later work (`code-rules.mjs` refuses them; instruction `code-rules`).

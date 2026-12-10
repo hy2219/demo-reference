@@ -3,14 +3,20 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { VERDICTS, SliceError } from './slice-stages.mjs'
-import { repositoryOf, compileFailuresIn, cycleTestCommands, git, progressLinesIn, readConfigValue } from './slice-repo.mjs'
+import { repositoryOf, compileFailuresIn, cycleTestCommands, git, globPattern, languageOf, progressLinesIn, readConfigValue } from './slice-repo.mjs'
+import { uncommittedProduction } from './slice-code.mjs'
 import { load, save, currentCycle, headCommit, isGuard, redact, testsOf, testLabel } from './slice-state.mjs'
 import { journeysOf } from './slice-spec.mjs'
 
-const NOT_PASSED = /\b(skip(ped)?|todo|pending|fixme|fail(ed|ing)?|flaky)\b|✘|×|^\s*-\s/i
+const NOT_PASSED_STATUS = 'skip(ped)?|todo|pending|fixme|fail(ed|ing)?|flaky'
+const NOT_PASSED = [
+  /✘|×|✗|○|↓|✎|^\s*-\s|^\s*not ok\b/,
+  new RegExp(`\\b(${NOT_PASSED_STATUS.toUpperCase()})\\b`),
+  new RegExp(`^\\s*[^\\w\\s]*\\s*(${NOT_PASSED_STATUS})\\b|[[(#]\\s*(${NOT_PASSED_STATUS})\\b`, 'i'),
+]
 
 const journeysPassedIn = (output, journeys) => {
-  const passed = output.split('\n').filter((line) => !NOT_PASSED.test(line))
+  const passed = output.split('\n').filter((line) => !NOT_PASSED.some((status) => status.test(line)))
   return journeys.filter((journey) => passed.some((line) => line.includes(journey)))
 }
 
@@ -88,10 +94,11 @@ export const run = (dir, stage, command, { cwd = '.', exec = spawnSync, turnWait
       endTurn()
     }
   })()
-  const left = readdirSync(scratch)
+  const caches = (languageOf(repositoryOf(dir)).tmp_caches ?? []).map(globPattern)
+  const left = readdirSync(scratch).filter((name) => !caches.some((cache) => cache.test(name)))
   rmSync(scratch, { recursive: true, force: true })
   const leak = left.length
-    ? `\nslice: the command left ${left.length} file(s) or folder(s) in its temporary directory (${left.slice(0, 3).join(', ')}): a test removes what it creates (afterEach or finally), or a repeated run such as mutation fills the disk; fix that and run again`
+    ? `\nslice: the command left ${left.length} file(s) or folder(s) in its temporary directory (${left.slice(0, 3).join(', ')}): a test removes what it creates (afterEach or finally), or a repeated run such as mutation fills the disk; fix that and run again; a tool's own cache that belongs there goes on \`language.tmp_caches\` (name patterns) in .harness/code-rules.json`
     : ''
   const raw = `${result.stdout ?? ''}${result.stderr ?? ''}${leak}`
   const output = redact(raw)
@@ -118,7 +125,7 @@ export const run = (dir, stage, command, { cwd = '.', exec = spawnSync, turnWait
     compileFailure: compileFailuresIn(repositoryOf(dir)).some((pattern) => pattern.test(output)),
     ...journeys,
     head: headCommit(cwd),
-    uncommitted: tree.status === 0 ? tree.stdout.trim() !== '' : null,
+    uncommitted: tree.status === 0 ? tree.stdout.trim() !== '' || uncommittedProduction(dir).length > 0 : null,
     at: new Date().toISOString(),
   })
   save(dir, latest)
@@ -288,9 +295,11 @@ const acceptRun = ({ evidence, journeys, commands: { accept } }) => {
   if (!evidence.some((item) => item.exit === 0 && runsConfiguredCommand(item.command, accept))) {
     throw new SliceError(`Acceptance needs a green run of commands.accept: slice run <dir> 9 -- "${accept}"`)
   }
-  if (journeys.length > 0 && !evidence.some((item) => item.exit === 0 && runsConfiguredCommand(item.command, accept) && item.journeysPassed?.length > 0)) {
+  const shown = evidence.filter((item) => item.exit === 0 && runsConfiguredCommand(item.command, accept)).flatMap((item) => item.journeysPassed ?? [])
+  const unshown = journeys.filter((journey) => !shown.includes(journey))
+  if (unshown.length > 0) {
     throw new SliceError(
-      `This slice has a user-visible journey (${journeys.join(', ')}): acceptance needs a green run of commands.accept whose output shows a passing test named after one of them. Write the E2E test, title it with the feature-map ID, and run: slice run <dir> 9 -- "${accept}"`,
+      `This slice has a user-visible journey (${journeys.join(', ')}): acceptance needs a green run of commands.accept whose output shows a passing test named after each of them, and none shows ${unshown.join(', ')}. Write the E2E test, title it with the feature-map ID, and run: slice run <dir> 9 -- "${accept}"`,
     )
   }
 }

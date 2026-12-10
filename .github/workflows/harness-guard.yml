@@ -1,5 +1,5 @@
 # The proof behind the local hooks: a pull request passes only when its files and slice states keep the loop's rules.
-# Written by harness-setup on every install and update; the repository's own CI runs its builds and tests.
+# Written by harness-start on every install and update; the repository's own CI runs its builds and tests.
 name: Harness Guard
 
 on:

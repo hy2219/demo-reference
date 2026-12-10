@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { ORDER, VERDICTS, FIX_STAGE_FOR_REVIEW, SliceError } from './slice-stages.mjs'
 import { headerList, pointSpecKitAt, readLimits, readConfigValue, readFastCheck, repositoryOf, languageOf, scratchOf, cycleTestCommands } from './slice-repo.mjs'
 import { statePath, load, headCommit, save, currentCycle, isGuard, finishedAcs, testsOf, testLabel } from './slice-state.mjs'
-import { operatorChecked, touchesUi, acsOf, stageWorkProblem, taskGroupProblems, cyclesOf, journeysOf, SHARED_CONSENT, ANY_CONSENT, briefText, consentGiven, sharedConsentProblem, choiceProblems, investProblems, planProblems, testCommandProblems, freeTaskId, regroupAsGuard, prerequisitesOf } from './slice-spec.mjs'
+import { operatorChecked, touchesUi, acsOf, stageWorkProblem, taskGroupProblems, uncoveredAcProblems, cyclesOf, journeysOf, SHARED_CONSENT, ANY_CONSENT, briefText, consentGiven, sharedConsentProblem, choiceProblems, investProblems, planProblems, testCommandProblems, freeTaskId, regroupAsGuard, prerequisitesOf, temporaryLeftFor } from './slice-spec.mjs'
 import { mutationPending, requireEvidence, passingAtRed, run, runsConfiguredCommand } from './slice-evidence.mjs'
 import { unchangedCompanions, missingFinishedTests, missingTestsOfDoneSlices, DONE_TEST_GONE, lockReviewedTest, requireUnchangedTest, testFilesOf, taskCountAdvice, cycleSizeAdvice, changesInTree, requirePlaceholdersOnly, requireNoNewFiles, uncommittedProduction, featureBranchOf } from './slice-code.mjs'
 import { addNote } from './slice-handoff.mjs'
@@ -166,13 +166,15 @@ export const verdict = (dir, value, note = '', root = '.') => {
     if (state.stage === 2 && isGuard(currentCycle(state))) requireNoNewFiles(dir, currentCycle(state))
     const stageWork = state.stage === 1 ? stageWorkProblem(dir) : null
     if (stageWork) throw new SliceError(stageWork)
-    const groups = state.stage === 1 ? [...taskGroupProblems(dir), ...testCommandProblems(dir)] : []
+    const groups = state.stage === 1 ? [...taskGroupProblems(dir), ...uncoveredAcProblems(dir), ...testCommandProblems(dir)] : []
     if (groups.length) throw new SliceError(`tasks.md:\n- ${groups.join('\n- ')}`)
-    const replanned = state.stage === 1 ? planProblems(dir).filter((problem) => problem.startsWith('Human gates:')) : []
+    const replanned = state.stage === 1 ? planProblems(dir).filter((problem) => /^(Human gates|Temporary):/.test(problem)) : []
     if (replanned.length) throw new SliceError(`spec.md (slice plan ${dir}):\n- ${replanned.join('\n- ')}`)
     const unchanged = state.stage === 10 ? unchangedCompanions(dir, state) : []
     if (unchanged.length) {
-      throw new SliceError(`${unchanged.map((path) => `${path} is planned in "Touches:" but did not change`).join('; ')}. The owner updates it (slice handoff ${dir} 1 for docs), or moves it to "Checked:" in spec.md with the reason in plan.md when it already fits, then drift runs again.`)
+      const temporary = temporaryLeftFor(dir)
+      const temporaryNote = temporary.filter(({ path }) => unchanged.includes(path)).map(({ path, from }) => ` ${path} still holds what ${from} left for this slice to take out (its "Temporary:"): remove it, Checked does not cover it.`).join('')
+      throw new SliceError(`${unchanged.map((path) => `${path} is planned in "Touches:" but did not change`).join('; ')}.${temporaryNote} The owner updates it (slice handoff ${dir} 1 for docs), or moves it to "Checked:" in spec.md with the reason in plan.md when it already fits, then drift runs again.`)
     }
   }
   if (value === 'NEEDS_FIX' || value === 'CANNOT_JUDGE') addNote(dir, state, value, note)
@@ -439,12 +441,13 @@ export const check = (dir) => {
   if (existsSync(tasks) && state.stage !== 'done') {
     const tickedLines = readFileSync(tasks, 'utf8').match(/^- \[[xX]\].*$/gm) ?? []
     const ticked = new Set(tickedLines.map((line, index) => line.match(/^- \[[xX]\] (T\d+[a-z]?)\b/)?.[1] ?? index)).size
-    const passes = state.verdicts.filter((item) => item.value === 'PASS').length
+    const passes = [...state.verdicts, ...(state.restarts ?? []).flatMap((earlier) => earlier.verdicts)].filter((item) => item.value === 'PASS').length
     if (ticked > passes) problems.push(`tasks.md has ${ticked} ticked tasks but only ${passes} PASS verdicts`)
   }
   if (state.stage !== 'done') problems.push(...missingFinishedTests(dir, state), ...missingTestsOfDoneSlices(dir))
   const stageWork = stageWorkProblem(dir)
   if (stageWork) problems.push(stageWork)
-  problems.push(...taskGroupProblems(dir).map((problem) => `tasks.md: ${problem}`))
+  const uncovered = state.stage === 1 || state.stage === 'done' ? [] : uncoveredAcProblems(dir)
+  problems.push(...[...taskGroupProblems(dir), ...uncovered].map((problem) => `tasks.md: ${problem}`))
   return problems
 }

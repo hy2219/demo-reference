@@ -7,7 +7,7 @@ fail() {
 }
 
 enable() {
-  [ -d .githooks ] || fail ".githooks/ is missing. Install the harness first (skill harness-setup), then run it again."
+  [ -d .githooks ] || fail ".githooks/ is missing. Install the harness first (skill harness-start), then run it again."
   git rev-parse --git-dir > /dev/null 2>&1 || fail "not a git repository"
   git config core.hooksPath .githooks
 }

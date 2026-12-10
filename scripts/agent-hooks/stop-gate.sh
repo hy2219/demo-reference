@@ -30,9 +30,17 @@ hash_of() { { shasum 2>/dev/null || sha1sum; } | cut -c1-16; }
 green_file="$(git rev-parse --git-path harness-gate-green 2>/dev/null || echo /tmp/harness-gate-green)"
 checked="$( { git rev-parse HEAD 2>/dev/null; git diff HEAD -- . ':(exclude,glob)**/.slice-state.json' 2>/dev/null; git ls-files --others --exclude-standard -z -- . ':(exclude,glob)**/.slice-state.json' 2>/dev/null | xargs -0 git hash-object 2>/dev/null; } | hash_of)"
 
+fast_check() {
+  if [ -f scripts/agent-hooks/quick-check.sh ]; then
+    bash scripts/agent-hooks/quick-check.sh
+  else
+    bash -c "$(node .harness/bin/config.mjs commands.fast_check 2>/dev/null)"
+  fi
+}
+
 quick_check() {
   [ -f "$green_file" ] && [ "$(cat "$green_file")" = "$checked" ] && return 0
-  bash scripts/agent-hooks/quick-check.sh && echo "$checked" > "$green_file"
+  fast_check && echo "$checked" > "$green_file"
 }
 
 slice_checks() {

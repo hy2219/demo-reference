@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 import { runsAsCli } from './config.mjs'
 import { CYCLE_STAGES, ORDER, SliceError, STAGES } from './slice-stages.mjs'
-import { sliceName } from './slice-repo.mjs'
+import { git } from './slice-repo.mjs'
 import { load, slicesUnder } from './slice-state.mjs'
-import { choiceProblems, codespaceBuildNote, describeRounds, foreignWordProblems, investProblems, planProblems, stageWorkProblem, taskGroupProblems, testCommandProblems } from './slice-spec.mjs'
+import { choiceProblems, codespaceBuildNote, describeRounds, investProblems, planProblems, stageWorkProblem, taskGroupProblems, testCommandProblems } from './slice-spec.mjs'
 import { redactEvidence, run } from './slice-evidence.mjs'
 import { handoff, notesFor, unblock } from './slice-handoff.mjs'
 import { advance, check, init, restart, retire, stage, syncTasks, verdict } from './slice-steps.mjs'
-import { branchState, guard, rangeState, stagedFiles } from './slice-guard.mjs'
+import { branchState, featureBranchProblem, guard, rangeState, stagedFiles } from './slice-guard.mjs'
 import { describe } from './slice-status.mjs'
 
 export { CYCLE_STAGES, ORDER, SliceError, STAGES } from './slice-stages.mjs'
@@ -98,8 +98,11 @@ export const main = (argv, root = '.') => {
       return USAGE
     case 'stages':
       return JSON.stringify({ STAGES, ORDER, CYCLE_STAGES })
-    case 'init':
+    case 'init': {
+      const onDefault = featureBranchProblem(root, dir)
+      if (onDefault) throw new SliceError(onDefault, 5)
       return describe(init(dir), dir, root)
+    }
     case 'run': {
       const separator = rest.indexOf('--')
       if (separator !== 1) throw new SliceError('usage: slice run <dir> <stage> -- <command...>')
@@ -140,7 +143,7 @@ export const main = (argv, root = '.') => {
       return '✓ the work is inside the loop'
     }
     case 'plan': {
-      const problems = [...investProblems(dir), ...choiceProblems(dir), ...planProblems(dir), ...foreignWordProblems(dir), ...testCommandProblems(dir), stageWorkProblem(dir), ...taskGroupProblems(dir)].filter(Boolean)
+      const problems = [featureBranchProblem(root, dir), ...investProblems(dir), ...choiceProblems(dir), ...planProblems(dir), ...testCommandProblems(dir), stageWorkProblem(dir), ...taskGroupProblems(dir)].filter(Boolean)
       if (problems.length) throw new SliceError(`Fix the plan before asking for consent:\n- ${problems.join('\n- ')}`, 5)
       return `✓ the plan names everything the change brings along and every human gate it reaches${codespaceBuildNote(dir)}`
     }
@@ -160,9 +163,14 @@ export const SELF_FIX =
 
 export const refusalText = (error) => (/ask a human/.test(error.message) ? `slice: ${error.message}` : `slice: ${error.message}\nslice: ${SELF_FIX}`)
 
+export const repositoryRoot = (cwd = '.') => {
+  const top = git(cwd, ['rev-parse', '--show-toplevel'])
+  return top.status === 0 ? top.stdout.trim() : cwd
+}
+
 if (runsAsCli(import.meta.url)) {
   try {
-    console.log(main(process.argv.slice(2)))
+    console.log(main(process.argv.slice(2), repositoryRoot()))
   } catch (error) {
     console.error(error instanceof SliceError ? refusalText(error) : `slice: ${error.message}`)
     process.exitCode = error instanceof SliceError ? error.exitCode : 1

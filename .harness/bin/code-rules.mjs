@@ -173,7 +173,8 @@ export const checkLegacy = (rules, files) => {
 }
 
 export const checkComments = (rules, files, read) => {
-  const inScope = matcher(rules.no_comments?.paths ?? rules.implementation)
+  const paths = rules.no_comments?.paths
+  const inScope = matcher(paths?.length ? paths : rules.implementation)
   const isAllowed = allowedComment(rules)
   const legacy = isLegacy(rules)
   const scoped = files.filter((path) => inScope(path) && !legacy(path))
@@ -581,7 +582,7 @@ export const checkCapabilities = (rules, sources) => {
       const owners = fragments.filter((fragment) => fragment.chosen && fragment.entries.setup_steps.some((marker) => entryMatches(marker, entry)))
       if (owners.length === 0) continue
       problems.push(
-        `${SETUP_FILE}: the step "${entry.value}" of capability ${owners.map((owner) => owner.id).join(' or ')} has no if: hashFiles('<a file it needs>') != ''. Guard it as the template's closing comment shows (skill harness-setup, step 3).`,
+        `${SETUP_FILE}: the step "${entry.value}" of capability ${owners.map((owner) => owner.id).join(' or ')} has no if: hashFiles('<a file it needs>') != ''. Guard it as the template's closing comment shows (skill harness-start, step 3).`,
       )
     }
   }
@@ -593,7 +594,7 @@ export const checkLanguage = (rules, files) => {
   const implementation = (rules.implementation ?? []).map(globToRegExp)
   if (!files.some((file) => implementation.some((pattern) => pattern.test(file)))) return []
   return [
-    `${RULES_FILE}: language.product_source is missing, so the slice CLI cannot tell product code at stage 2. Merge the stack pack's code_rules (skill harness-setup, "Stack pack").`,
+    `${RULES_FILE}: language.product_source is missing, so the slice CLI cannot tell product code at stage 2. Merge the stack pack's code_rules (capabilities.mjs apply); a repository that follows its own code sets it by hand (skill harness-start, Existing code).`,
   ]
 }
 
@@ -710,40 +711,40 @@ const textFile = (rules) => {
   const extensions = new Set([...DOCUMENT_EXTENSIONS, ...Object.keys(commentSyntax(rules)), ...(rules.language?.text_extensions ?? [])])
   return (path) => extensions.has(extname(path))
 }
-const REFERENCE_PATH = /(?<![\w./-])\.harness\/reference\/[^\s`'"()<>[\],;]*/g
 
-export const checkForeignDomainWords = (rules, files, read) => {
-  const words = rules.foreign_domain_words ?? []
-  if (words.length === 0) return []
-  const pattern = new RegExp(`(${words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'i')
-  const ignored = matcher(['.harness/**', '**/node_modules/**', '**/*.lock', 'specs/**/.slice-state.json'])
-  const isText = textFile(rules)
-  return files
-    .filter((path) => isText(path) && !ignored(path))
-    .flatMap((path) =>
-      read(path)
-        .split('\n')
-        .flatMap((line, index) => {
-          const match = line.replace(REFERENCE_PATH, '').match(pattern)
-          return match
-            ? [`${path}:${index + 1}: "${match[1]}" is the reference codebase's domain. Use this repository's glossary words instead.`]
-            : []
-        }),
-    )
+const IDENTIFIER_PART = /\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|[\p{Lo}\p{Lt}\p{Lm}]+/gu
+const identifierParts = (text) => [...text.matchAll(IDENTIFIER_PART)].map((match) => ({ text: match[0], start: match.index }))
+const PLURAL = new Set(['', 's', 'es'])
+const WORD_JOIN = /^[\s_.\-/]?$/
+
+const firstWordMatch = (line, entries) => {
+  const parts = identifierParts(line)
+  const lower = parts.map((part) => part.text.toLowerCase())
+  for (let at = 0; at < parts.length; at += 1) {
+    for (const entry of entries) {
+      const last = entry.length - 1
+      const fits = entry.every((word, offset) => {
+        const part = lower[at + offset]
+        if (part === undefined) return false
+        if (offset > 0 && !WORD_JOIN.test(line.slice(parts[at + offset - 1].start + parts[at + offset - 1].text.length, parts[at + offset].start))) return false
+        return offset === last ? part.startsWith(word) && PLURAL.has(part.slice(word.length)) : part === word
+      })
+      if (fits) return line.slice(parts[at].start, parts[at + last].start + entry[last].length)
+    }
+  }
+  return undefined
 }
 
-const spellingFree = (word) => word.toLowerCase().replace(/[^a-z0-9]/g, '')
 const MIN_CODE_NAME = 4
 
-export const glossaryCodeNames = (glossary) => [
-  ...new Set(
-    glossary
-      .split('\n')
-      .filter((line) => line.trim().startsWith('|'))
-      .flatMap((line) => [...line.matchAll(/`([^`]+)`/g)].map((match) => spellingFree(match[1])))
-      .filter((name) => name.length >= MIN_CODE_NAME),
-  ),
-]
+export const glossaryCodeNames = (glossary) => {
+  const names = glossary
+    .split('\n')
+    .filter((line) => line.trim().startsWith('|'))
+    .flatMap((line) => [...line.matchAll(/`([^`]+)`/g)].map((match) => identifierParts(match[1]).map((part) => part.text.toLowerCase())))
+    .filter((parts) => parts.join('').length >= MIN_CODE_NAME)
+  return [...new Map(names.map((parts) => [parts.join(' '), parts])).values()]
+}
 
 export const checkDomainFreePaths = (rules, files, read, glossary) => {
   const paths = rules.domain_free ?? []
@@ -757,11 +758,11 @@ export const checkDomainFreePaths = (rules, files, read, glossary) => {
       read(path)
         .split('\n')
         .flatMap((line, index) => {
-          for (const identifier of line.match(/[A-Za-z][\w-]*/g) ?? []) {
-            const name = names.find((candidate) => spellingFree(identifier).includes(candidate))
+          for (const identifier of line.match(/[\p{L}][\p{L}\p{N}_-]*/gu) ?? []) {
+            const name = names.find((entry) => firstWordMatch(identifier, [entry]))
             if (name) {
               return [
-                `${path}:${index + 1}: "${identifier}" is the domain word \`${name}\` from the glossary. ${paths.join(', ')} is shared by every feature and names nothing of the domain: take the content through generic props or children.`,
+                `${path}:${index + 1}: "${identifier}" is the domain word \`${name.join('')}\` from the glossary. ${paths.join(', ')} is shared by every feature and names nothing of the domain: take the content through generic props or children.`,
               ]
             }
           }
@@ -840,6 +841,8 @@ export const baseline = (rules, files, read) => {
 export const DEFAULT_GLOSSARY = join('docs', 'GLOSSARY.md')
 const glossaryPath = (config) => parseYaml(config).paths?.glossary ?? DEFAULT_GLOSSARY
 
+const CHECKS = ['baseline', 'comments', 'test-support', 'unused', 'table-tests', 'domain', 'language', 'capabilities', 'roots', 'pyramid', 'likeness']
+
 export const run = (argv, root = '.') => {
   if (argv[0] === 'capability-markers') {
     console.log(JSON.stringify(capabilityMarkers(readFileSync(argv[1] ?? join(root, '.harness', 'reference', 'harness.manifest.yml'), 'utf8')), null, 2))
@@ -847,13 +850,17 @@ export const run = (argv, root = '.') => {
   }
   const rulesPath = join(root, RULES_FILE)
   if (!existsSync(rulesPath)) {
-    console.error(`${RULES_FILE} is missing. Run the harness-setup skill to create it.`)
+    console.error(`${RULES_FILE} is missing. Run skill harness-start to create it.`)
+    return 2
+  }
+  const only = argv[0]
+  if (only && !CHECKS.includes(only)) {
+    console.error(`code-rules: unknown check "${only}". Run it with no argument for every check, or with one of: ${CHECKS.join(', ')}`)
     return 2
   }
   const rules = JSON.parse(readFileSync(rulesPath, 'utf8'))
   const files = trackedFiles(root)
   const read = (path) => readFileSync(join(root, path), 'utf8')
-  const only = argv[0]
   if (only === 'baseline') {
     console.log(JSON.stringify(baseline(rules, files, read), null, 2))
     return 0
@@ -864,7 +871,6 @@ export const run = (argv, root = '.') => {
   if (!only || only === 'test-support') problems.push(...checkTestSupport(rules, files, read))
   if (!only || only === 'unused') problems.push(...checkUnused(rules, files, read))
   if (!only || only === 'table-tests') problems.push(...checkTableTests(rules, files, read))
-  if (!only || only === 'domain') problems.push(...checkForeignDomainWords(rules, files, read))
   if (!only || only === 'domain') problems.push(...checkDomainFreePaths(rules, files, read, optional(glossaryPath(optional(CONFIG_FILE)))))
   if (!only || only === 'language') problems.push(...checkLanguage(rules, files))
   if (!only || only === 'capabilities') {
@@ -889,7 +895,7 @@ export const run = (argv, root = '.') => {
   }
   const legacyCount = (rules.legacy ?? []).length
   const legacyNote = legacyCount > 0 ? `, ${legacyCount} legacy file(s) still to fix` : ''
-  const domainNote = `${(rules.foreign_domain_words ?? []).length > 0 ? ', no reference domain words' : ''}${(rules.domain_free ?? []).length > 0 ? `, no glossary code names in ${rules.domain_free.join(', ')}` : ''}`
+  const domainNote = (rules.domain_free ?? []).length > 0 ? `, no glossary code names in ${rules.domain_free.join(', ')}` : ''
   const capabilityNote = rules.capability_markers ? ', only the chosen capabilities' : ''
   const tableNote = (rules.language?.table_tests ?? []).length > 0 ? ', no branches in table tests' : ''
   console.log(`✓ code rules: no comments in implementation, nothing kept unused${tableNote}; test pyramid${summary}${domainNote}${capabilityNote}${legacyNote}`)

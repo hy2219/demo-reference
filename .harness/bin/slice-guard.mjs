@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { harnessSourceIn, humanGateGlobs, readHumanGateGlobs, globPattern, git, listedIn, languageOf, productionIn } from './slice-repo.mjs'
 import { statePath, stageOf, writesCode } from './slice-state.mjs'
 import { briefText, consentGiven, operatorChecked, touchesOf } from './slice-spec.mjs'
@@ -32,7 +32,7 @@ const broughtByMerge = (root) => {
   return new Set((git(root, ['diff', '--name-only', 'HEAD...MERGE_HEAD']).stdout ?? '').split('\n').filter(Boolean))
 }
 
-export const guard = (root = '.', { staged = [], onBase = () => false, before = 'HEAD', diff = '--cached', ranged = false } = {}) => {
+export const guard = (root = '.', { staged = [], onBase = () => false, before = 'HEAD', diff = '--cached', ranged = false, onDefault = null } = {}) => {
   const specs = specsUnder(root).filter(({ name }) => !onBase(name)).map((spec) => ({ ...spec, stage: stageOf(spec.dir) }))
   const started = (stage) => typeof stage === 'number' || (ranged && stage === 'done')
   const writing = ranged ? (stage) => started(stage) && stage !== 1 : writesCode
@@ -51,15 +51,22 @@ export const guard = (root = '.', { staged = [], onBase = () => false, before = 
     : staged.filter((path) => !merged.has(path) && !isHarnessSource(path) && !NOT_PRODUCT_CODE.test(path) && !installs(path) && (!inSlice || productSource(path)))
   if (code.length > 0) {
     const aligning = specs.find(({ stage }) => stage === 1)
-    const late = specs.find(({ stage }) => typeof stage === 'number' && stage > 9) ?? (unstarted.length ? undefined : specs.find(({ stage }) => stage === 'done'))
+    const fresh = specs.find(({ dir, stage }) => stage === undefined && !consentGiven(dir))
+    const late = specs.find(({ stage }) => typeof stage === 'number' && stage > 9) ?? (unstarted.length || fresh ? undefined : specs.find(({ stage }) => stage === 'done'))
     const next = aligning
       ? `specs/${aligning.name} is at stage 1 (align). Record its verdict and advance (slice verdict, slice advance)`
       : late
         ? `specs/${late.name} is at stage ${late.stage}, past the stages that write code. Set the change aside (git stash), then either add a test task to its tasks.md and run slice handoff specs/${late.name} 1 "problem: … ask: … done when: …" and slice sync-tasks specs/${late.name}, or run slice handoff specs/${late.name} 2 naming the finished cycle (T…) whose code is wrong; bring the change back in that cycle`
       : unstarted[0]
         ? `Run: slice init specs/${unstarted[0].name}`
-        : 'Write the spec and brief (harness-loop), get consent, then run: slice init specs/<NNN-name>'
+        : fresh
+          ? `specs/${fresh.name} has no slice state and no consent yet: finish its plan, ask for consent (harness-loop §2), then run: slice init specs/${fresh.name}`
+          : 'Write the spec and brief (harness-loop), get consent, then run: slice init specs/<NNN-name>'
     problems.push(`${code.join(', ')}: product code is committed only at a slice stage that writes code (2 to 9). ${next}, and commit at the stage that changes it.`)
+  }
+  if (onDefault) {
+    const own = staged.filter((path) => !merged.has(path) && !isHarnessSource(path) && !installs(path) && (/^specs\//.test(path) || (!NOT_PRODUCT_CODE.test(path) && productSource(path))))
+    if (own.length > 0) problems.push(`${own.join(', ')}: ${onDefault.problem}`)
   }
   const fetched = staged.filter((path) => path.startsWith('.harness/reference/'))
   if (fetched.length > 0) {
@@ -95,10 +102,27 @@ const finishedOn = (root, base, name) => {
 const mergedInto = (root, base) =>
   base ? (name) => git(root, ['cat-file', '-e', `${base}:specs/${name}/spec.md`]).status === 0 && finishedOn(root, base, name) : () => false
 
+const defaultBranchName = (root, base) =>
+  base === 'origin/HEAD' ? (git(root, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']).stdout ?? '').trim().replace(/^origin\//, '') : base?.replace(/^origin\//, '')
+
+const onDefaultBranch = (root, base) => {
+  const name = base && defaultBranchName(root, base)
+  const head = git(root, ['symbolic-ref', '--quiet', '--short', 'HEAD'])
+  return name && head.status === 0 && head.stdout.trim() === name
+    ? { problem: `this is the default branch ${name}. A request is planned and built on its own branch: git switch -c feat/<feature>, push it and open its draft PR (harness-loop §0), then go on there.` }
+    : null
+}
+
+export const featureBranchProblem = (root, dir) => {
+  const base = defaultBranch(root)
+  const onDefault = onDefaultBranch(root, base)
+  return onDefault && !mergedInto(root, base)(basename(dir)) ? `${dir}: ${onDefault.problem}` : null
+}
+
 export const branchState = (root) => {
   if (git(root, ['rev-parse', '--verify', '--quiet', 'HEAD']).status !== 0) return { onBase: () => false }
   const base = defaultBranch(root)
-  return { onBase: mergedInto(root, base) }
+  return { onBase: mergedInto(root, base), onDefault: onDefaultBranch(root, base) }
 }
 
 export const rangeState = (root, range = '') => {

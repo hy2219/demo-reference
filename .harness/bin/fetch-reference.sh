@@ -13,6 +13,10 @@ read_config() { node "$here/config.mjs" "$@"; }
 repo="${1:-$(read_config reference.repo)}"
 ref="${2:-$(read_config reference.ref)}"
 dest=".harness/reference"
+if [ "$repo" = self ]; then
+  echo "reference: this repository follows its own code, so there is nothing to fetch"
+  exit 0
+fi
 : "${repo:?reference repo missing: pass it (owner/name) or set reference.repo in .harness/config.yml}"
 
 remote_url="https://github.com/$repo.git"

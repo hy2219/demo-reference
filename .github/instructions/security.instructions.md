@@ -9,7 +9,7 @@ passwords, API keys, client secrets, tokens, DSNs with keys, private keys, cloud
 internal hostnames, customer or company names, or real people's names and emails.
 
 - Configuration: `${ENV_VAR}` and `.env.template` (keys only). Local defaults point at mocks and are never secrets.
-- Test data: faker, `persona-*` ids, `example.test` emails.
+- Test data: generated values, `example.test` emails.
 - If you find a secret, do not copy or move it. Flag it as "secret present in <path>, needs rotation".
 - The secret scan (`commands.secrets`) runs in the full gate once before the PR and in the repository's CI (the reference's workflow runs `commands.secrets`). The git commit hook runs only `slice guard`. Never bypass either.
 

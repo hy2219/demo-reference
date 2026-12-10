@@ -3,9 +3,9 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { SliceError } from './slice-stages.mjs'
-import { headerList, isGlob, listedIn, repositoryOf, sliceName, languageOf, notProduction, testCodeIn, productionIn, globPattern, git, repositoryFiles } from './slice-repo.mjs'
+import { headerList, isGlob, listedIn, repositoryOf, sliceName, languageOf, notProduction, productionIn, globPattern, git, repositoryFiles } from './slice-repo.mjs'
 import { statePath, load, writesCode, testsOf, slicesUnder } from './slice-state.mjs'
-import { plannedCompanions, touchesOf } from './slice-spec.mjs'
+import { plannedCompanions, temporaryLeftFor, touchesOf } from './slice-spec.mjs'
 
 const DOC = /^docs\/|\.md$/
 
@@ -20,7 +20,9 @@ export const unchangedCompanions = (dir, state) => {
   const root = repositoryOf(dir)
   const { touches, checked, rules, journeys, featureMap } = plannedCompanions(dir)
   const docs = touches.filter((path) => DOC.test(path))
+  const temporary = temporaryLeftFor(dir).map(({ path }) => path)
   const required = [...new Set([...rules.flatMap((rule) => rule.also), ...(journeys.length ? [featureMap] : []), ...docs])].filter((path) => !isGlob(path) && !listedIn(checked, path))
+  required.push(...temporary.filter((path) => !isGlob(path) && !required.includes(path)))
   const changed = [...changedSince(root, state.base)]
   return required.filter((path) => !changed.some((file) => file === path || file.startsWith(`${path.replace(/\/$/, '')}/`)))
 }
@@ -35,7 +37,7 @@ export const uncommittedProduction = (dir) => {
     .split('\n')
     .filter(Boolean)
     .map((line) => line.slice(3).split(' -> ').at(-1))
-    .filter((path) => production(path) && inSlice(path))
+    .filter((path) => !path.startsWith('.scratch/') && production(path) && inSlice(path))
 }
 
 const locate = (dir, file) => {
@@ -208,15 +210,13 @@ export const requirePlaceholdersOnly = (dir, cycle) => {
   }
 }
 
-const OWN_RECORDS = /^(specs|docs)\/|\.md$/
-
 export const requireNoNewFiles = (dir, cycle) => {
   const cwd = repositoryOf(dir)
   const added = git(cwd, ['diff', '--name-only', '--no-renames', '--diff-filter=A', cycle?.startedAt ?? 'HEAD']).stdout ?? ''
   const untracked = git(cwd, ['ls-files', '--others', '--exclude-standard']).stdout ?? ''
-  const isTestCode = testCodeIn(cwd)
+  const production = productionIn(cwd)
   const inSlice = notOwnedByOtherSlices(dir)
-  const made = `${added}\n${untracked}`.split('\n').filter((path) => path && !OWN_RECORDS.test(path) && !isTestCode(path) && inSlice(path))
+  const made = `${added}\n${untracked}`.split('\n').filter((path) => path && production(path) && inSlice(path))
   if (made.length) {
     throw new SliceError(
       `A Guard checks behaviour that exists, and this cycle made ${made.join(', ')}. What a task makes starts from a failing test: write the task as Red in tasks.md, then slice handoff <dir> 1 "problem: … ask: … done when: …" and slice sync-tasks <dir>.`,
@@ -228,7 +228,6 @@ export const ownChangesLeft = (dir, cycle) => {
   const cwd = repositoryOf(dir)
   const status = spawnSync('git', ['status', '--porcelain', '--untracked-files=all'], { cwd, encoding: 'utf8' })
   if (status.status !== 0) return []
-  const isTestCode = testCodeIn(cwd)
   const production = productionIn(cwd)
   const behaviourLines = behaviourLinesSince(cwd, cycle?.startedAt ?? 'HEAD')
   const placeholderOnly = (path) =>
@@ -237,7 +236,7 @@ export const ownChangesLeft = (dir, cycle) => {
     .split('\n')
     .filter(Boolean)
     .map((line) => line.slice(3).split(' -> ').at(-1))
-    .filter((path) => !testFilesOf(cycle).includes(path) && !isTestCode(path) && !placeholderOnly(path))
+    .filter((path) => production(path) && !testFilesOf(cycle).includes(path) && !placeholderOnly(path))
   const committed = cycle?.startedAt
     ? behaviourIn(cwd, changesInTree(dir, cycle.startedAt).map(({ path }) => path), cycle, cycle.startedAt, notOwnedByOtherSlices(dir)).map((line) => line.replace(/:\d+$/, ''))
     : []

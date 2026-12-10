@@ -1,9 +1,8 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { SliceError } from './slice-stages.mjs'
 import { testsOf } from './slice-state.mjs'
 import { CODESPACE_BUILD, configValue } from './config.mjs'
-import { checkForeignDomainWords } from './code-rules.mjs'
 import { readConfigValue, missingTestOne, unresolvedTestFile, readUiPaths, readHumanGateGlobs, isGlob, listedIn, repositoryOf, repositoryFiles, rulesOf, globPattern, headerList, sliceName, globsOverlap, fixedPart } from './slice-repo.mjs'
 
 export const touchesUi = (dir, root) => {
@@ -43,18 +42,24 @@ export const stageWorkProblem = (dir) => {
     : null
 }
 
-const testTasksOf = (dir) => {
+const testTaskLines = (dir) => {
   const tasks = join(dir, 'tasks.md')
   const lines = []
   if (!existsSync(tasks)) return lines
   let ac = null
   for (const line of readFileSync(tasks, 'utf8').split('\n')) {
-    const heading = line.match(/^#+\s*(AC-\d+)\b/)
-    if (heading) ac = heading[1]
+    if (/^#+\s/.test(line)) ac = line.match(/^#+\s*(AC-\d+)\b/)?.[1] ?? null
     const task = line.match(TEST_TASK)
-    if (task && ac) lines.push({ id: task[1], ac, kind: task[2].toLowerCase(), test: task[3], file: task[4] ?? null })
+    if (task) lines.push({ id: task[1], ac, kind: task[2].toLowerCase(), test: task[3], file: task[4] ?? null })
   }
   return lines
+}
+
+const testTasksOf = (dir) => testTaskLines(dir).filter((line) => line.ac)
+
+const outsideAcProblems = (dir) => {
+  const ids = [...new Set(testTaskLines(dir).filter((line) => !line.ac).map((line) => line.id))]
+  return ids.length ? [`${ids.join(', ')} sit under no "### AC-n" heading, so no cycle would run them: put each test line right under the heading of the AC it proves`] : []
 }
 
 export const freeTaskId = (dir, id) => {
@@ -78,7 +83,7 @@ export const regroupAsGuard = (dir, id, moved, newId) => {
 }
 
 export const taskGroupProblems = (dir) => {
-  const problems = []
+  const problems = outsideAcProblems(dir)
   const seen = new Map()
   testTasksOf(dir).forEach((line, index, lines) => {
     const first = seen.get(line.id)
@@ -90,6 +95,13 @@ export const taskGroupProblems = (dir) => {
     }
   })
   return problems
+}
+
+export const uncoveredAcProblems = (dir) => {
+  if (!existsSync(join(dir, 'tasks.md'))) return []
+  const covered = new Set(testTasksOf(dir).map((line) => line.ac))
+  const missing = acsOf(dir).filter((ac) => !covered.has(ac))
+  return missing.length ? [`${missing.join(', ')} ${missing.length > 1 ? 'have' : 'has'} no test line: put at least one Red, Guard or E2E line under the "### AC-n" heading of each, or drop the AC from spec.md`] : []
 }
 
 export const cyclesOf = (dir, acs) => {
@@ -212,14 +224,6 @@ export const investProblems = (dir) => {
   return problems
 }
 
-const SLICE_DOCUMENTS = ['spec.md', 'plan.md', 'tasks.md', 'brief.md']
-
-export const foreignWordProblems = (dir) => {
-  const root = repositoryOf(dir)
-  const files = SLICE_DOCUMENTS.filter((name) => existsSync(join(dir, name))).map((name) => `specs/${sliceName(dir)}/${name}`)
-  return checkForeignDomainWords(rulesOf(root), files, (path) => readFileSync(join(root, path), 'utf8'))
-}
-
 export const codespaceBuildNote = (dir) => {
   const reached = touchesOf(dir).filter((touch) => CODESPACE_BUILD.some((input) => globsOverlap(touch, input) || touch.startsWith(`${input}/`)))
   return reached.length ? `\n! ${reached.join(', ')} changes what the Codespace is built from: when the tests need it, apply it here with the same commands (postCreateCommand, bootstrap-tools.sh), never by hand; start asks for the rebuild before the next run` : ''
@@ -241,11 +245,38 @@ export const plannedCompanions = (dir) => {
   return { touches, checked, rules, journeys, featureMap }
 }
 
+const TEMPORARY = /^(.+?)\s+until\s+(?:specs\/)?([^\s/]+)\/?$/
+
+const temporaryOf = (dir) =>
+  existsSync(join(dir, 'spec.md')) ? headerList(readFileSync(join(dir, 'spec.md'), 'utf8'), 'Temporary').map((item) => ({ item, match: item.match(TEMPORARY) })) : []
+
+const siblingSlices = (dir) => {
+  const parent = dirname(resolve(dir))
+  return readdirSync(parent).map((name) => join(parent, name)).filter((other) => existsSync(join(other, 'spec.md')))
+}
+
+export const temporaryLeftFor = (dir) =>
+  siblingSlices(dir)
+    .filter((other) => sliceName(other) !== sliceName(dir))
+    .flatMap((other) => temporaryOf(other).filter(({ match }) => match?.[2] === sliceName(dir)).map(({ match }) => ({ path: match[1].replace(/^`|`$/g, ''), from: sliceName(other) })))
+
+const temporaryProblems = (dir, touches) => {
+  const names = siblingSlices(dir).map(sliceName)
+  const own = temporaryOf(dir).flatMap(({ item, match }) =>
+    !match ? [`Temporary: "${item}" is not "<path> until <slice>"`]
+    : match[2] === sliceName(dir) || !names.includes(match[2]) ? [`Temporary: ${match[2]} is not another slice of this feature: name the slice that takes ${match[1]} out`]
+    : [])
+  const left = temporaryLeftFor(dir)
+    .filter(({ path }) => !listedIn(touches, path))
+    .map(({ path, from }) => `Temporary: ${from} left temporary code in ${path} for this slice to take out. Add it to "Touches:" and a task that removes it.`)
+  return [...own, ...left]
+}
+
 export const planProblems = (dir) => {
   const root = repositoryOf(dir)
   const spec = readFileSync(join(dir, 'spec.md'), 'utf8')
   const { touches, checked, rules, journeys, featureMap } = plannedCompanions(dir)
-  const problems = []
+  const problems = [...temporaryProblems(dir, touches)]
   for (const { reached, also, why } of rules) {
     const missing = also.filter((path) => !listedIn(touches, path) && !listedIn(checked, path))
     if (missing.length) {
@@ -294,7 +325,7 @@ export const testCommandProblems = (dir) => {
   })
 }
 
-export const DEFAULT_SHARED_FILES = ['docker-compose.yaml', 'contracts/**', '.github/workflows/**']
+export const DEFAULT_SHARED_FILES = ['.github/workflows/**']
 
 export const prerequisitesOf = (dir) =>
   headerList(readFileSync(join(dir, 'spec.md'), 'utf8'), 'Prerequisites').map((item) => item.replace(/^specs\//, '').replace(/\/$/, ''))

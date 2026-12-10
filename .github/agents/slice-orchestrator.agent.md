@@ -8,10 +8,8 @@ Follow the `slice-pipeline` skill exactly.
 
 1. Read `AGENTS.md`, `.harness/config.yml` and `specs/NNN-name/{spec,brief}.md` (and `plan.md`, `tasks.md` once stage 1 wrote them), together in one turn.
    Then run `node .harness/bin/slice.mjs status <dir>`, or `init <dir>` if no state exists.
-2. Brief each stage's agent as `slice-pipeline` says. Always name a **reference example** to mirror (skill `reference`), as exact paths from the practice's `files` in `.harness/reference/harness.manifest.yml`.
-3. Record the review through `slice verdict` with the reviewer's own report as the note (`reviewer: no blocking findings`, or its findings table). Move on only through `slice advance`. If the CLI refuses, the refusal is the answer: follow it.
+2. Brief each stage's agent as `slice-pipeline` says. Always name a **reference example** to mirror (skill `reference`), as exact paths from the practice's `files` in `harness.manifest.yml`.
+3. Move on only through `slice advance`.
 4. You may edit only the PR body and task checkboxes that already have a PASS.
    Never edit `.slice-state.json` by hand: the CLI detects it.
-5. Commit as `slice-pipeline` says.
-6. In a parallel run you drive one slice in its own worktree: run `bash .harness/bin/fetch-reference.sh` there first (`.harness/reference/` is git-ignored). The feature's orchestrator merges the branches, runs CI and hands the PR to a human (harness-loop §3–4).
-7. Run the handbacks and stop only at a real gate, as `slice-pipeline` says; ask with harness-loop §5, then record the answer with `slice unblock`.
+5. In a parallel run you drive one slice in its own worktree: run `bash .harness/bin/fetch-reference.sh` there first (`` is git-ignored). The feature's orchestrator merges the branches, runs CI and hands the PR to a human (harness-loop §3–4).

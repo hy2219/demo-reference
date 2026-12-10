@@ -89,6 +89,7 @@ export const unblock = (dir, answer) => {
   if (!state.blocked) throw new SliceError('The slice is not blocked')
   if (!answer) throw new SliceError('Record the human answer: slice unblock <dir> "<answer>"')
   state.verdicts.push({ seq: ++state.seq, stage: state.stage, ac: state.ac, value: 'HUMAN', note: answer, at: new Date().toISOString() })
+  if (/^drift still found/.test(state.blocked)) state.driftRestarts = 0
   state.blocked = null
   state.reviewRounds = { 5: 0 }
   if (state.blockedHandoff) state.handoffs[state.blockedHandoff] = 0

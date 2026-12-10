@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { parseYaml, runsAsCli } from './config.mjs'
+import { parseYaml, readConfig, runsAsCli, valueAt } from './config.mjs'
 
 export const REFERENCE = '.harness/reference'
 export const MANIFEST = 'harness.manifest.yml'
@@ -13,6 +13,21 @@ export const REQUIRED_PACK_FILES = {
   '.harness/bin/bootstrap-tools.sh': 'the Codespace and CI install the toolchain with it',
   'scripts/agent-hooks/quick-check.sh': 'the stop hook runs it as the fast check',
 }
+
+export const SELF = 'self'
+const OWN_CODE = 'capabilities:\n  always:\n    instructions: [code-rules, security]\n  backend:\n    instructions: []\n'
+
+export const followsItself = (root) => {
+  try {
+    return valueAt(readConfig(root), 'reference.repo') === SELF
+  } catch {
+    return false
+  }
+}
+
+export const ownCode = () => ({ problems: [], manifestText: OWN_CODE, manifest: parseYaml(OWN_CODE), stack: '', pack: {} })
+
+export const referenceOf = (root) => (followsItself(root) ? ownCode() : loadReference(join(root, REFERENCE), REFERENCE))
 
 const read = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : null)
 

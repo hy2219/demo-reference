@@ -43,7 +43,7 @@ export const testLabel = ({ test, file }) => `\`${test}\`${file ? ` in \`${file}
 const GUARD_KINDS = ['guard', 'e2e']
 export const isGuard = (cycle) => GUARD_KINDS.includes(cycle?.kind)
 
-const SECRET_NAME = '[\\w.-]*(?:cookie|auth|token|secret|passw(?:or)?d|api[_-]?key|session|credential|private[_-]?key)[\\w.-]*'
+const SECRET_NAME = '(?:[\\w.-]*[_.-]|[a-z0-9]+)?(?:cookie|authorization|auth|token|secret|passw(?:or)?d|api[_-]?key|session|credentials?|private[_-]?key)(?:[_.-]?(?:id|key|value|token|secret))?'
 
 const SECRETS = [
   [new RegExp(`\\b(${SECRET_NAME})(\\s*:\\s*)[^\\n]*`, 'gi'), '$1$2[redacted]'],

@@ -5,11 +5,12 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { adaptFile, readCapabilities, readRoots } from './adapt-roots.mjs'
-import { CODESPACE_BUILD, runsAsCli } from './config.mjs'
-import { loadReference, PRESET, REFERENCE, referenceProblems } from './reference-contract.mjs'
+import { CODESPACE_BUILD, runsAsCli, yamlSet } from './config.mjs'
+import { followsItself, loadReference, ownCode, PRESET, REFERENCE, referenceProblems, SELF } from './reference-contract.mjs'
 
 const PLUGIN = join(dirname(fileURLToPath(import.meta.url)), '..')
-const TEMPLATES = 'skills/harness-setup/templates'
+const TEMPLATES = 'skills/harness-start/templates'
+const OWN_PRESET = 'skills/harness-start/preset'
 const PLUGIN_INSTRUCTIONS = 'skills/reference/references'
 const CONFIG = '.harness/config.yml'
 const GITLEAKS = '.gitleaks.toml'
@@ -22,7 +23,7 @@ const PLUGIN_OWNED = /^(\.harness\/(bin|presets)\/|\.github\/(agents|instruction
 const TEMPLATE_OWNED = new Set(['AGENTS.md', '.gitignore', '.githooks/pre-commit', '.github/copilot-instructions.md', '.github/copilot/settings.json', '.github/hooks/harness.json', '.github/workflows/harness-guard.yml', '.github/workflows/harness-question.yml', '.harness/pack-files'])
 const EXECUTABLE = /^(scripts\/agent-hooks\/[^/]+\.sh|\.githooks\/pre-commit|\.harness\/bin\/[^/]+\.sh)$/
 const SCRATCH_IGNORES = ['.scratch/*', '!.scratch/domain/', '.harness/reference/']
-const USAGE = 'usage: node <plugin>/bin/install.mjs install|update [<capability id>...]   copies the plugin\'s files, the reference\'s spec-kit preset and the stack pack\'s files into this repository\n       node <plugin>/bin/install.mjs codespace <owner/name>@<tag>   before the first Codespace: writes the stack pack\'s Codespace definition from .scratch/reference and keeps .scratch out of git, so the install changes nothing it is built from'
+const USAGE = 'usage: node <plugin>/bin/install.mjs status   says where this repository stands (empty, code, installed, outdated) and what harness-start does next\n       node <plugin>/bin/install.mjs install|update [--self] [<capability id>...]   copies the plugin\'s files, the reference\'s spec-kit preset and the stack pack\'s files into this repository; --self: the repository follows its own code, so nothing comes from a reference\n       node <plugin>/bin/install.mjs codespace <owner/name>@<tag>|self   before the first Codespace: writes the stack pack\'s Codespace definition from .scratch/reference and keeps .scratch out of git, so the install changes nothing it is built from'
 const SCRATCH_REFERENCE = '.scratch/reference'
 
 const read = (root, file) => (existsSync(join(root, file)) ? readFileSync(join(root, file), 'utf8') : null)
@@ -40,19 +41,19 @@ const chosenCapabilities = (manifest, configText, ids) => {
 
 const RELAY = new Set(['codespace.mjs', 'gh.mjs', 'in-codespace.sh', 'handback-pr.sh', 'usage.mjs'])
 
-const sources = (root, plugin, { stack, pack, capabilities, chosen }) => {
+const sources = (root, plugin, { stack, pack, capabilities, chosen, self }) => {
   const problems = []
   const entries = []
   const add = (path, file) => entries.push({ path, text: readFileSync(file, 'utf8') })
   for (const path of filesUnder(join(plugin, TEMPLATES))) add(path, join(plugin, TEMPLATES, path))
   for (const name of readdirSync(join(plugin, 'bin')).filter((name) => !name.endsWith('.test.mjs') && !RELAY.has(name))) add(`.harness/bin/${name}`, join(plugin, 'bin', name))
   for (const name of readdirSync(join(plugin, 'agents')).filter((name) => name.endsWith('.agent.md'))) add(`.github/agents/${name}`, join(plugin, 'agents', name))
-  const preset = join(root, REFERENCE, PRESET)
+  const preset = self ? join(plugin, OWN_PRESET) : join(root, REFERENCE, PRESET)
   for (const path of filesUnder(preset)) add(`${PRESET}/${path}`, join(preset, path))
   for (const [from, to] of Object.entries(pack.files ?? {})) add(to, join(root, REFERENCE, stack, from))
   const names = [...new Set(chosen.flatMap((id) => capabilities[id]?.instructions ?? []))]
   for (const name of names) {
-    const file = [join(plugin, PLUGIN_INSTRUCTIONS, `${name}.md`), join(root, REFERENCE, stack, 'instructions', `${name}.md`)].find(existsSync)
+    const file = [join(plugin, PLUGIN_INSTRUCTIONS, `${name}.md`), ...(self ? [] : [join(root, REFERENCE, stack, 'instructions', `${name}.md`)])].find(existsSync)
     if (file) add(`.github/instructions/${name}.instructions.md`, file)
     else problems.push(`instruction ${name} is neither ${PLUGIN_INSTRUCTIONS}/${name}.md in the plugin nor ${stack}/instructions/${name}.md in the stack pack`)
   }
@@ -68,7 +69,6 @@ const withGitleaksAllow = (text, allow) => {
   return { text: lines.join('\n'), added, missing: [] }
 }
 
-const withDomainWords = (text, words) => (Array.isArray(words) && words.length ? `${JSON.stringify({ ...JSON.parse(text), foreign_domain_words: words }, null, 2)}\n` : text)
 
 const PACK_FILES = '.harness/pack-files'
 
@@ -125,6 +125,7 @@ const withReferenceEnv = (text, wanted) => {
 const buildsTheCodespace = (path) => CODESPACE_BUILD.some((input) => path === input || path.startsWith(`${input}/`))
 
 export const codespaceFiles = (root, wanted, anyoneReads = readableByAnyone) => {
+  if (wanted === SELF) return { problems: [], actions: ignoreScratch(root), notes: [read(root, DEVCONTAINER) === null ? 'no .devcontainer/ here: the Codespace is built from GitHub\'s default image' : 'this repository keeps its own Codespace definition'] }
   const [repo, tag] = String(wanted ?? '').split('@')
   if (!repo || !tag) return { problems: [USAGE] }
   const reference = loadReference(join(root, SCRATCH_REFERENCE), SCRATCH_REFERENCE)
@@ -159,16 +160,16 @@ const ignoreScratch = (root) => {
 
 const isGitRepository = (root) => spawnSync('git', ['rev-parse', '--git-dir'], { cwd: root, encoding: 'utf8' }).status === 0
 
-export const install = (root, { mode, ids = [], plugin = PLUGIN, anyoneReads = readableByAnyone }) => {
+export const install = (root, { mode, ids = [], plugin = PLUGIN, anyoneReads = readableByAnyone, self = followsItself(root) }) => {
   if (!['install', 'update'].includes(mode)) return { problems: [USAGE] }
   if (!existsSync(join(plugin, TEMPLATES))) return { problems: [`${plugin} is not the plugin; run install.mjs from the plugin's bin/, never from .harness/bin`] }
   const configText = read(root, CONFIG)
   if (mode === 'update' && configText === null) return { problems: [`${CONFIG} is missing; this repository has no harness yet, so run install`] }
-  const reference = referenceProblems(join(root, REFERENCE), REFERENCE)
+  const reference = self ? ownCode() : referenceProblems(join(root, REFERENCE), REFERENCE)
   if (reference.problems.length) return reference
   const selection = chosenCapabilities(reference.manifest, configText, ids)
   if (selection.problems.length) return selection
-  const { problems, entries } = sources(root, plugin, { ...reference, ...selection })
+  const { problems, entries } = sources(root, plugin, { ...reference, ...selection, self })
   if (problems.length) return { problems }
   entries.push({ path: PACK_FILES, text: `${Object.values(reference.pack.files ?? {}).join('\n')}\n` })
 
@@ -178,7 +179,7 @@ export const install = (root, { mode, ids = [], plugin = PLUGIN, anyoneReads = r
   for (const [path, text] of new Map(entries.map(({ path, text }) => [path, text]))) {
     const target = join(root, path)
     const have = read(root, path)
-    const next = ADAPTED.test(path) ? adaptFile(path, text, roots, adaptedChosen) : path === RULES ? withDomainWords(text, reference.manifest.domain_words) : text
+    const next = ADAPTED.test(path) ? adaptFile(path, text, roots, adaptedChosen) : path === CONFIG && self ? yamlSet(text, ['reference', 'repo'], SELF) : text
     if (have !== null && REPOSITORY_OWNED.has(path)) actions.push({ verb: 'kept', path })
     else if (have === next) actions.push({ verb: 'unchanged', path })
     else {
@@ -190,6 +191,10 @@ export const install = (root, { mode, ids = [], plugin = PLUGIN, anyoneReads = r
   }
 
   const notes = []
+  if (self && !followsItself(root)) {
+    writeFileSync(join(root, CONFIG), yamlSet(read(root, CONFIG), ['reference', 'repo'], SELF))
+    actions.push({ verb: 'merged', path: CONFIG, detail: 'reference.repo self' })
+  }
   const gitleaks = withGitleaksAllow(read(root, GITLEAKS), reference.pack.gitleaks_allow ?? [])
   if (gitleaks.added?.length) {
     writeFileSync(join(root, GITLEAKS), gitleaks.text)
@@ -214,15 +219,60 @@ export const install = (root, { mode, ids = [], plugin = PLUGIN, anyoneReads = r
   return { problems: [], actions, notes, chosen: selection.chosen }
 }
 
+const NOT_CODE = /^(README|LICENSE|NOTICE|CHANGELOG|\.git(ignore|attributes)$|\.editorconfig$|\.devcontainer\/|\.scratch\/|\.github\/|docs\/)/i
+const RECIPE = /^([A-Za-z][\w-]*)(?![ \t]*[:?+]?=)(?:[ \t][^:\n]*)?:(?!=)/gm
+
+const runsHere = (root, path) => {
+  const text = read(root, path) ?? ''
+  if (/(^|\/)package\.json$/.test(path)) {
+    try {
+      return Object.keys(JSON.parse(text).scripts ?? {})
+    } catch {
+      return []
+    }
+  }
+  return /(^|\/)(justfile|Makefile)$/i.test(path) ? [...text.matchAll(RECIPE)].map((match) => match[1]) : []
+}
+
+const pluginVersion = (text) => text?.match(/^plugin:\s*"?harness-kit@([^"\s]+)/m)?.[1] ?? null
+
+export const status = (root, plugin = PLUGIN) => {
+  const config = read(root, CONFIG)
+  const shipped = pluginVersion(read(plugin, `${TEMPLATES}/${CONFIG}`))
+  if (config !== null) {
+    const installed = pluginVersion(config)
+    const reference = followsItself(root) ? 'its own code' : (read(root, `${REFERENCE}/.harness-ref`)?.trim() ?? 'not fetched')
+    return installed === shipped
+      ? { state: 'installed', lines: [`installed: harness-kit ${installed}, following ${reference}. A request goes to harness-loop.`] }
+      : { state: 'outdated', lines: [`outdated: set up for harness-kit ${installed ?? '(no plugin: line)'}, the plugin is ${shipped}, following ${reference}. skill harness-start, Update.`] }
+  }
+  const listed = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' })
+  const files = (listed.status === 0 ? listed.stdout.split('\n') : filesUnder(root)).filter((path) => path && !NOT_CODE.test(path))
+  if (!files.length) return { state: 'empty', lines: ['empty: no code and no harness. skill harness-start §1, with the reference the relay asked for.'] }
+  const recipes = files.map((path) => [path, runsHere(root, path)]).filter(([, names]) => names.length)
+  return {
+    state: 'code',
+    lines: [
+      `code: ${files.length} files and no harness. skill harness-start, Existing code: ask whether to follow this repository's own code (install --self) or a reference.`,
+      ...(recipes.length ? ['what runs here, for commands.* in .harness/config.yml (ask the requester only for a command none of these gives):', ...recipes.map(([path, names]) => `  ${path}: ${names.join(', ')}`)] : ['no justfile, Makefile or package.json scripts found: ask the requester how to check, test and run this code']),
+    ],
+  }
+}
+
 if (runsAsCli(import.meta.url)) {
-  const [mode, ...ids] = process.argv.slice(2)
-  const { problems, actions = [], notes = [], chosen = [] } = mode === 'codespace' ? codespaceFiles('.', ids[0]) : install('.', { mode, ids })
+  const [mode, ...words] = process.argv.slice(2)
+  if (mode === 'status') {
+    console.log(status('.').lines.join('\n'))
+    process.exit(0)
+  }
+  const ids = words.filter((word) => word !== '--self')
+  const { problems, actions = [], notes = [], chosen = [] } = mode === 'codespace' ? codespaceFiles('.', ids[0]) : install('.', { mode, ids, ...(words.includes('--self') ? { self: true } : {}) })
   if (problems.length) {
     console.error(`✗ nothing written:\n  ${problems.join('\n  ')}`)
     process.exit(['install', 'update', 'codespace'].includes(mode) ? 1 : 2)
   }
   const count = (verb) => actions.filter((action) => action.verb === verb).length
-  if (mode === 'codespace') console.log(`✓ the Codespace definition: ${actions.map(({ verb, path }) => `${verb} ${path}`).join(', ')}`)
+  if (mode === 'codespace') console.log(`✓ the Codespace definition: ${actions.map(({ verb, path }) => `${verb} ${path}`).join(', ') || 'nothing to write'}`)
   else console.log(`✓ harness-kit ${mode} [${chosen.join(', ')}]: ${count('wrote')} written, ${count('replaced')} replaced, ${count('kept')} kept, ${count('unchanged')} unchanged`)
   for (const { verb, path, detail } of actions.filter((action) => action.verb !== 'unchanged')) {
     const why = verb === 'kept' ? ' (repository-owned: a CHANGELOG migration changes it)' : verb === 'replaced' ? ' (git diff shows the change)' : detail ? ` (${detail})` : ''

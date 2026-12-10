@@ -25,7 +25,8 @@ export const nextStep = (state, dir = '<dir>', root = '.') => {
   const testRuns = (stage) => [...new Set(tests.length ? tests.map(runOf) : [runOf(null)])].map((command) => `slice run ${dir} ${stage} -- ${command}`).join('; ')
   const test = tests.length ? tests.map(({ test, file }) => `\`${test}\`${file ? ` in ${file}` : ''}`).join(', ') : 'one test for the AC'
   const its = tests.length > 1 ? 'each' : 'it'
-  const webScan = touchesUi(dir, root) ? `, and the web scan ${quoted(readConfigValue(root, 'web_scan'), 'commands.web_scan')} (its findings are advice)` : ''
+  const webScanCommand = touchesUi(dir, root) ? readConfigValue(root, 'web_scan') : null
+  const webScan = webScanCommand ? `, and the web scan ${quoted(webScanCommand, 'commands.web_scan')} (its findings are advice)` : ''
   const mutationCommand = readConfigValue(root, 'mode', 'mutation') !== 'off' ? readConfigValue(root, 'mutation') : null
   const mutation = mutationPending(state, mutationCommand) ? `, then once "${mutationCommand}"` : ''
   const reviewed = state.cycles.length > 1
